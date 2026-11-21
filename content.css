@@ -1,0 +1,55 @@
+/* SEO Sync — on-page styles.
+   Only outline / box-shadow are used so host layouts never shift.
+   Variables are set on <html> by content.js. */
+
+html a[data-seosync-hl][data-seosync-hl] {
+  outline-width: var(--seosync-w, 2px) !important;
+  outline-style: var(--seosync-style, solid) !important;
+  outline-offset: 1px !important;
+}
+html a[data-seosync-hl="dofollow"][data-seosync-hl="dofollow"] {
+  outline-color: var(--seosync-do, #FFD700) !important;
+}
+html a[data-seosync-hl="nofollow"][data-seosync-hl="nofollow"] {
+  outline-color: var(--seosync-no, #FF3B30) !important;
+}
+html[data-seosync-tint] a[data-seosync-hl="dofollow"][data-seosync-hl="dofollow"] {
+  box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--seosync-do, #FFD700) 16%, transparent) !important;
+}
+html[data-seosync-tint] a[data-seosync-hl="nofollow"][data-seosync-hl="nofollow"] {
+  box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--seosync-no, #FF3B30) 14%, transparent) !important;
+}
+
+/* Flash effect when an item is selected in the extension panel */
+@keyframes seosync-flash {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(99, 91, 255, 0); }
+  50% { box-shadow: 0 0 0 8px rgba(99, 91, 255, 0.55); }
+}
+html [data-seosync-flash][data-seosync-flash] {
+  outline: 3px solid #635BFF !important;
+  outline-offset: 3px !important;
+  animation: seosync-flash 0.7s ease-in-out 3 !important;
+}
+
+/* On-page dark mode (Advanced tab utility) */
+html.seosync-darkmode {
+  filter: invert(1) hue-rotate(180deg) !important;
+  background-color: #fff !important;
+}
+html.seosync-darkmode img,
+html.seosync-darkmode picture,
+html.seosync-darkmode video,
+html.seosync-darkmode canvas,
+html.seosync-darkmode iframe,
+html.seosync-darkmode embed,
+html.seosync-darkmode object,
+html.seosync-darkmode [style*="background-image"] {
+  filter: invert(1) hue-rotate(180deg) !important;
+}
+html.seosync-darkmode picture img {
+  filter: none !important;
+}
+
+@media print {
+  #seosync-root { display: none !important; }
+}

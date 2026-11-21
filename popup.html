@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SEO Sync</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/><path d="M8 11.5l2 2 3.5-4"/></svg>
+        </div>
+        <div class="brand-text">
+          <strong>SEO Sync</strong>
+          <span class="page" id="pageInfo"><img id="pageFav" alt=""><span id="pageUrl">Loading…</span></span>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button class="icon-btn" id="btnRefresh" title="Re-scan page"></button>
+        <button class="icon-btn" id="btnTheme" title="Toggle dark / light mode"></button>
+        <button class="icon-btn embedded-only" id="btnExpand" title="Expand panel"></button>
+        <button class="icon-btn embedded-only" id="btnClose" title="Close panel"></button>
+      </div>
+    </header>
+
+    <nav class="rail" id="rail">
+      <button class="rail-btn" data-module="seo"><span class="ri"></span><span>SEO</span></button>
+      <button class="rail-btn" data-module="highlighter"><span class="ri"></span><span>Links</span></button>
+      <button class="rail-btn" data-module="assets"><span class="ri"></span><span>Assets</span></button>
+      <button class="rail-btn" data-module="inspector"><span class="ri"></span><span>Inspect</span></button>
+      <button class="rail-btn" data-module="settings"><span class="ri"></span><span>Settings</span></button>
+      <div class="rail-foot" id="version"></div>
+    </nav>
+
+    <main class="main" id="main"></main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="shared.js"></script>
+  <script src="lib/zip.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
