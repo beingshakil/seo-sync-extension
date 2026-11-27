@@ -56,10 +56,26 @@ Upload `seo-sync-1.0.0.zip`. It is git-ignored. For each new version, raise `"ve
 >
 > Keyboard shortcuts: Alt+Shift+S open · Alt+Shift+H highlighter · Alt+Shift+W widget · Alt+Shift+F font inspector.
 
-**Images you need to make:**
-- At least 1 screenshot, **1280×800** (up to 5). Use your own demo pages. Do not show other companies' logos.
-- Small promo tile, **440×280**.
-- The 128×128 icon is taken from `icons/icon128.png`.
+**Images** (ready in `store/images/`, all 24-bit PNG with no transparency, as the store requires):
+
+The store allows up to 5 screenshots (1280×800). Upload them in this order:
+1. `1-seo-audit.png`
+2. `2-link-highlighter.png`
+3. `4-structured-data.png`
+4. `5-font-inspector.png`
+5. `6-asset-downloader.png`
+
+`3-links-report.png` is a spare. Swap it in for any of the above if you prefer.
+
+- **Small promo tile (440×280):** `promo-tile-440x280.png`
+- **Store icon (128×128):** `store-icon-128.png` (96×96 artwork with 16px transparent padding, per Google's icon guideline)
+
+**Links:**
+- **Official URL:** `https://www.mdshakilhossen.info/` (after verifying the site in Google Search Console with the same Google account as the developer account)
+- **Homepage URL:** `https://github.com/beingshakil/seo-sync-extension` (switch to a page on your site, e.g. `/seo-sync`, if you make one)
+- **Support URL:** `https://www.mdshakilhossen.info/contact`
+
+All screenshots show the real extension running on a demo blog at `example.com` (a domain reserved for examples), with original illustrations and no third-party logos.
 
 ---
 
@@ -102,27 +118,22 @@ Tick all three certifications:
 - I do not use or transfer user data for purposes that are unrelated to my item's single purpose.
 - I do not use or transfer user data to determine creditworthiness or for lending purposes.
 
-**Privacy policy URL:** host `store/privacy-policy.md` at a public URL and paste it here (see section 4).
+**Privacy policy URL:**
+> https://github.com/beingshakil/seo-sync-extension/blob/main/store/privacy-policy.md
 
 ---
 
 ## 4. Hosting the privacy policy
 
-The store needs a public web address for the policy. Any of these work:
-
-- **GitHub:** push this repo to a public GitHub repository and use the file's URL, or turn on GitHub Pages for a cleaner page.
-- **Your own website:** paste the text into a page such as `yoursite.com/seo-sync/privacy`.
-- **Google Docs / Notion:** publish a public page containing the text.
-
-Fill in the `Md Shakil Hossen` and `being.shakill@gmail.com` placeholders first.
+Done: the policy is public in the GitHub repo (link above). It updates whenever you push a change to `store/privacy-policy.md` on `main`. Keep the repo public, or the link stops working and the store can unpublish the extension.
 
 ---
 
 ## 5. Before you press Submit
 
-- [ ] Placeholders in `store/privacy-policy.md` filled in, and the policy hosted publicly
+- [x] Placeholders in `store/privacy-policy.md` filled in, and the policy hosted publicly
 - [ ] ZIP built with the command above, from the latest code
 - [ ] Loaded the ZIP's contents once with **Load unpacked** and clicked through each panel
-- [ ] Screenshots don't show third-party logos
+- [x] Screenshots and promo tile made (`store/images/`), no third-party logos
 - [ ] Developer account registered (one-time US$5 fee) and contact email verified
 - [ ] Expect an in-depth review: `<all_urls>`, `contentSettings` and header modification usually add a few days

@@ -724,9 +724,9 @@
     if (!hs.badge) return;
     const ui = ensureUI();
     const f = a.getAttribute('data-seosync-hl');
-    const rel = clean(a.getAttribute('rel')).toLowerCase();
+    const extra = classifyRel(a.getAttribute('rel')).tokens.filter((t) => t === 'sponsored' || t === 'ugc');
     const pill = ui.tip.querySelector('.pill');
-    pill.textContent = f === 'nofollow' ? ('NOFOLLOW' + (rel && rel !== 'nofollow' ? ' · ' + rel.replace(/\s+/g, ' ').toUpperCase() : '')) : 'DOFOLLOW';
+    pill.textContent = f === 'nofollow' ? ['NOFOLLOW', ...extra].join(' · ').toUpperCase() : 'DOFOLLOW';
     pill.style.background = f === 'nofollow' ? hs.nofollowColor : hs.dofollowColor;
     pill.style.color = contrastText(pill.style.background);
     ui.tip.querySelector('.url').textContent = a.href;
