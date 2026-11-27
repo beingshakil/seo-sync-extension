@@ -1,4 +1,4 @@
-# SEO Sync — SEO Inspector, Link Highlighter & Asset Downloader
+# SEO Sync: SEO Checker & Link Highlighter
 
 Manifest V3 Chrome extension. Plain HTML, CSS and JavaScript, so there is no build step.
 
@@ -38,7 +38,10 @@ content.css        Highlight outlines (outline/box-shadow only, no layout shift)
 popup.html/css/js  The UI; also loaded inside the floating panel as an iframe (?embedded=1)
 lib/zip.js         Small dependency-free ZIP writer used by "Download All"
 icons/             Toolbar icons
+store/             Chrome Web Store privacy policy + submission guide (not packaged)
 ```
+
+To build the upload ZIP, see `store/submission-guide.md`.
 
 ## Notes & limits
 

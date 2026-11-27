@@ -564,7 +564,7 @@
      Shadow DOM UI: hover badge + floating widget + drawer
      ============================================================ */
   const ICONS = {
-    logo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/><path d="M8 11.5l2 2 3.5-4"/></svg>',
+    logo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21v-3M13 21v-6M19 21v-9"/><path d="m4 12 6-5 4 3 7-7"/><path d="M16 3h5v5"/></svg>',
     seo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg>',
     link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>',
     image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>',
@@ -575,10 +575,10 @@
 
   const SHADOW_CSS = `
     :host { all: initial; }
-    * { box-sizing: border-box; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif; }
     svg { width: 100%; height: 100%; display: block; }
     .tip { position: fixed; pointer-events: none; z-index: 3; display: none; align-items: center; gap: 6px;
-      padding: 4px 8px 4px 4px; border-radius: 999px; background: #111827; color: #f9fafb; font-size: 11px; line-height: 1;
+      padding: 4px 8px 4px 4px; border-radius: 999px; background: #0F1B3D; color: #f9fafb; font-size: 11px; line-height: 1;
       box-shadow: 0 6px 20px rgba(0,0,0,.25); max-width: 360px; white-space: nowrap; }
     .tip.show { display: inline-flex; }
     .tip .pill { padding: 3px 7px; border-radius: 999px; font-weight: 700; letter-spacing: .04em; color: #111; font-size: 10px; }
@@ -587,11 +587,11 @@
     .fabwrap.show { display: block; }
     .fabwrap.right { right: 10px; } .fabwrap.left { left: 10px; }
     .fab { width: 48px; height: 48px; border-radius: 50%; border: 0; cursor: grab; padding: 12px; color: #fff;
-      background: linear-gradient(135deg, #635BFF 0%, #22B8F0 100%); box-shadow: 0 8px 24px rgba(76, 70, 230, .38), 0 0 0 1px rgba(255,255,255,.35) inset;
+      background: linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%); box-shadow: 0 8px 24px rgba(37, 99, 235, .4), 0 0 0 1px rgba(255,255,255,.3) inset;
       transition: transform .15s ease, box-shadow .15s ease; touch-action: none; user-select: none; }
-    .fab:hover { transform: scale(1.06); box-shadow: 0 10px 28px rgba(76,70,230,.5); }
+    .fab:hover { transform: scale(1.06); box-shadow: 0 10px 28px rgba(37,99,235,.5); }
     .fab.dragging { cursor: grabbing; transform: scale(1.1); }
-    .fab.open { background: #1f2937; }
+    .fab.open { background: #0F1B3D; }
     .menu { position: absolute; top: 50%; transform: translateY(-50%) scale(.96); opacity: 0; pointer-events: none;
       background: rgba(255,255,255,.98); border-radius: 16px; padding: 8px; width: 230px;
       box-shadow: 0 20px 50px rgba(15,23,42,.22), 0 0 0 1px rgba(15,23,42,.06); transition: opacity .15s, transform .15s; }
@@ -604,11 +604,11 @@
     .item .ic { width: 34px; height: 34px; border-radius: 10px; padding: 8px; flex: none; color: #fff; }
     .item .t { font-size: 13px; font-weight: 600; display: block; }
     .item .d { font-size: 11px; color: #64748b; display: block; margin-top: 2px; }
-    .ic.seo { background: linear-gradient(135deg,#635BFF,#8B7BFF); } .ic.hl { background: linear-gradient(135deg,#F59E0B,#EF4444); }
+    .ic.seo { background: linear-gradient(135deg,#3B82F6,#1D4ED8); } .ic.hl { background: linear-gradient(135deg,#F59E0B,#EF4444); }
     .ic.as { background: linear-gradient(135deg,#10B981,#22B8F0); } .ic.st { background: #475569; }
     .panel { position: fixed; z-index: 1; top: 50%; display: none; flex-direction: column; overflow: hidden;
       width: min(800px, calc(100vw - 92px)); height: min(600px, calc(100vh - 24px)); transform: translateY(-50%);
-      border-radius: 16px; background: #fff; box-shadow: 0 30px 80px rgba(15,23,42,.35), 0 0 0 1px rgba(15,23,42,.08); }
+      border-radius: 14px; background: #FFFFFF; box-shadow: 0 30px 80px rgba(15,23,42,.35), 0 0 0 1px rgba(15,23,42,.08); }
     .panel.right { right: 70px; } .panel.left { left: 70px; }
     .panel.show { display: flex; animation: pop .18s ease-out; }
     .panel.expanded { width: min(1180px, calc(100vw - 92px)); height: calc(100vh - 24px); }
@@ -664,7 +664,7 @@
     @media (prefers-color-scheme: dark) {
       .menu { background: rgba(17,24,39,.98); box-shadow: 0 20px 50px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.08); }
       .menu .hd, .item { color: #f1f5f9; } .item:hover { background: #1f2937; } .item .d, .menu .hd span { color: #94a3b8; }
-      .panel { background: #0b1020; }
+      .panel { background: #0B1120; }
     }
   `;
 

@@ -1,0 +1,128 @@
+# Chrome Web Store submission guide
+
+Copy-paste answers for the Chrome Web Store Developer Dashboard. This folder (`store/`) is not part of the extension and must not go in the upload ZIP.
+
+---
+
+## 1. Package
+
+Run this in PowerShell from the `SEO SYNC` folder. It builds a ZIP containing only the extension files:
+
+```powershell
+tar -a -c -f seo-sync-1.0.0.zip manifest.json background.js content.js content.css popup.html popup.css popup.js shared.js icons lib
+```
+
+Upload `seo-sync-1.0.0.zip`. It is git-ignored. For each new version, raise `"version"` in `manifest.json` (e.g. `1.0.1`) and rename the ZIP to match.
+
+---
+
+## 2. Store listing tab
+
+**Name:** SEO Sync: SEO Checker & Link Highlighter (taken from the manifest, 40 characters)
+
+**Summary** (from the manifest, 126 of 132 characters):
+> On-page SEO checker: meta tags, headings, schema, dofollow/nofollow link highlighter, font inspector and image/SVG downloader.
+
+**Category:** Developer Tools
+
+**Description** (edit freely):
+
+> SEO Sync is an on-page SEO checker and nofollow link highlighter. Open it on any page to see what search engines see.
+>
+> DETAILED SEO AUDIT
+> • Title and meta description with length and pixel-width checks
+> • Canonical, robots meta, X-Robots-Tag, indexability
+> • Heading outline (H1–H6) with skipped-level warnings
+> • Internal / external / nofollow / sponsored / UGC links, with CSV export
+> • Image alt-text audit
+> • Structured data viewer (JSON-LD, Microdata, RDFa)
+> • Open Graph and Twitter Card preview
+> • HTTP status, response headers, robots.txt rules and sitemap check, hreflang
+>
+> LINK HIGHLIGHTER
+> Outline every dofollow and nofollow link on the page in your own colours. Hover a link to see its rel attributes.
+>
+> ASSET DOWNLOADER
+> List every image, CSS background and inline SVG on the page. Download one, or all as a ZIP.
+>
+> FONT INSPECTOR
+> Click or select any text to see the font actually rendered, size, weight, line-height, colour and WCAG contrast.
+>
+> UTILITIES
+> View the page as Googlebot (User-Agent switcher), disable JavaScript per site to see the raw HTML, and open the page in PageSpeed Insights, Rich Results Test and other tools with one click.
+>
+> PRIVATE BY DESIGN
+> All analysis runs locally in your browser. No accounts, no analytics, no tracking, and no data sent to us.
+>
+> Keyboard shortcuts: Alt+Shift+S open · Alt+Shift+H highlighter · Alt+Shift+W widget · Alt+Shift+F font inspector.
+
+**Images you need to make:**
+- At least 1 screenshot, **1280×800** (up to 5). Use your own demo pages. Do not show other companies' logos.
+- Small promo tile, **440×280**.
+- The 128×128 icon is taken from `icons/icon128.png`.
+
+---
+
+## 3. Privacy practices tab
+
+### Single purpose description
+
+> SEO Sync is an on-page SEO and webpage inspection tool. It analyses the page the user is viewing (meta tags, headings, links, structured data, images, fonts, HTTP headers and robots rules) and shows the results in a panel, with visual aids such as dofollow/nofollow link highlighting and helpers for testing how the page is served (User-Agent switcher, per-site JavaScript toggle).
+
+### Permission justifications
+
+**scripting**
+> Used to inject the extension's content script into tabs that were already open before the extension was installed or updated, so the SEO audit works without the user reloading the page.
+
+**storage**
+> Stores the user's preferences (theme, highlighter colours and mode, floating widget position, font inspector options) and the list of sites where the user turned on page dark mode. No browsing data is stored.
+
+**downloads**
+> Saves images, SVG files, ZIP archives and CSV reports that the user explicitly chooses to download from the Assets and SEO panels.
+
+**contentSettings**
+> Powers the optional "Disable JavaScript for this site" tool, which lets SEO users see the page as it renders without JavaScript. It only changes the JavaScript setting for the site the user selects, and only when the user turns the toggle on or off.
+
+**declarativeNetRequestWithHostAccess**
+> Powers the optional User-Agent switcher. When the user picks a user agent (for example Googlebot) it adds a session rule that changes the User-Agent request header for that single tab only. The rule is removed when the user resets it or closes the tab. No other headers are modified and no requests are blocked.
+
+**Host permission (`<all_urls>`)**
+> The extension is an SEO inspector meant to work on any website the user visits. Host access is needed to (1) run the content script that reads the current page's meta tags, headings, links, images and structured data, and draws the optional dofollow/nofollow link highlights and floating widget on any page; and (2) request the current site's HTTP headers, robots.txt and sitemap.xml to report indexability. All processing happens locally; no page data is sent to the developer or any third party.
+
+### Remote code
+
+> **No, I am not using remote code.** All JavaScript is included in the package.
+
+### Data usage
+
+Leave **all data categories unticked**. SEO Sync reads page content only to display it locally and never sends it off the device, which is what the store means by "collect".
+
+Tick all three certifications:
+- I do not sell or transfer user data to third parties, outside of the approved use cases.
+- I do not use or transfer user data for purposes that are unrelated to my item's single purpose.
+- I do not use or transfer user data to determine creditworthiness or for lending purposes.
+
+**Privacy policy URL:** host `store/privacy-policy.md` at a public URL and paste it here (see section 4).
+
+---
+
+## 4. Hosting the privacy policy
+
+The store needs a public web address for the policy. Any of these work:
+
+- **GitHub:** push this repo to a public GitHub repository and use the file's URL, or turn on GitHub Pages for a cleaner page.
+- **Your own website:** paste the text into a page such as `yoursite.com/seo-sync/privacy`.
+- **Google Docs / Notion:** publish a public page containing the text.
+
+Fill in the `Md Shakil Hossen` and `being.shakill@gmail.com` placeholders first.
+
+---
+
+## 5. Before you press Submit
+
+- [ ] Placeholders in `store/privacy-policy.md` filled in, and the policy hosted publicly
+- [ ] ZIP built with the command above, from the latest code
+- [ ] Loaded the ZIP's contents once with **Load unpacked** and clicked through each panel
+- [ ] Screenshots don't show third-party logos
+- [ ] Developer account registered (one-time US$5 fee) and contact email verified
+- [ ] Expect an in-depth review: `<all_urls>`, `contentSettings` and header modification usually add a few days

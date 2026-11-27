@@ -22,11 +22,11 @@ html[data-seosync-tint] a[data-seosync-hl="nofollow"][data-seosync-hl="nofollow"
 
 /* Flash effect when an item is selected in the extension panel */
 @keyframes seosync-flash {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(99, 91, 255, 0); }
-  50% { box-shadow: 0 0 0 8px rgba(99, 91, 255, 0.55); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+  50% { box-shadow: 0 0 0 8px rgba(37, 99, 235, 0.55); }
 }
 html [data-seosync-flash][data-seosync-flash] {
-  outline: 3px solid #635BFF !important;
+  outline: 3px solid #2563EB !important;
   outline-offset: 3px !important;
   animation: seosync-flash 0.7s ease-in-out 3 !important;
 }

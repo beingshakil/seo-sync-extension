@@ -31,7 +31,35 @@ const ICON = {
   locate: svg('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>'),
   zip: svg('<path d="M21 8v13H3V3h12z"/><path d="M15 3v5h6M10 6h1M10 9h1M10 12h1M9.5 15h2v3h-2z"/>'),
   file: svg('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>'),
-  type: svg('<path d="M4 7V5h12v2M10 5v14M7 19h6"/><path d="m15 13 6 2.5-2.6 1-1 2.6z"/>')
+  type: svg('<path d="M4 7V5h12v2M10 5v14M7 19h6"/><path d="m15 13 6 2.5-2.6 1-1 2.6z"/>'),
+  // SEO tab bar
+  book: svg('<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>'),
+  doc: svg('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>'),
+  braces: svg('<path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5a2 2 0 0 0 2 2h1M16 3h1a2 2 0 0 1 2 2v5a2 2 0 0 0 2 2 2 2 0 0 0-2 2v5a2 2 0 0 1-2 2h-1"/>'),
+  share: svg('<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>'),
+  gauge: svg('<path d="m12 14 4-4"/><path d="M3.3 19a10 10 0 1 1 17.4 0"/>'),
+  // Overview rows
+  textT: svg('<path d="M4 7V4h16v3M9 20h6M12 4v16"/>'),
+  message: svg('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>'),
+  target: svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>'),
+  bot: svg('<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 13v2M15 13v2M2 14h2M20 14h2"/>'),
+  server: svg('<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>'),
+  tag: svg('<path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r="1.5"/>'),
+  zap: svg('<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'),
+  user: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
+  idcard: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="10" r="2.5"/><path d="M8 17a4 4 0 0 1 8 0"/>'),
+  translate: svg('<path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/>'),
+  clock: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+  pulse: svg('<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>'),
+  phone: svg('<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>'),
+  code: svg('<path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/>'),
+  list: svg('<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'),
+  widget: svg('<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="16" cy="12" r="2.5"/>'),
+  calendar: svg('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>'),
+  // Status pills
+  tick: svg('<path d="M20 6 9 17l-5-5"/>', 3.4),
+  x: svg('<path d="M18 6 6 18M6 6l12 12"/>', 3.4),
+  bang: svg('<path d="M12 4v10M12 20h.01"/>', 3.6)
 };
 
 /* =====================================================================
@@ -166,6 +194,72 @@ function scrollToOnPage(kind, index) {
   }).catch(() => toast('Page not reachable — try refreshing.'));
 }
 
+/* Lightweight tooltip for any element with data-tip (hover or keyboard focus). */
+const Tip = {
+  el: null,
+  cur: null,
+  init() {
+    Tip.el = h('div', { class: 'tooltip', role: 'tooltip' });
+    document.body.append(Tip.el);
+    const track = (e) => {
+      const t = e.target instanceof Element ? e.target.closest('[data-tip]') : null;
+      if (t) Tip.show(t); else Tip.hide();
+    };
+    document.addEventListener('mouseover', track);
+    document.addEventListener('focusin', track);
+    document.addEventListener('focusout', Tip.hide);
+    document.documentElement.addEventListener('mouseleave', Tip.hide);
+    document.addEventListener('scroll', Tip.hide, true);
+  },
+  show(t) {
+    if (Tip.cur === t) return;
+    Tip.cur = t;
+    const el = Tip.el;
+    el.textContent = t.dataset.tip;
+    el.classList.add('show');
+    const r = t.getBoundingClientRect();
+    const x = Math.max(8, Math.min(r.left + r.width / 2 - el.offsetWidth / 2, innerWidth - el.offsetWidth - 8));
+    const below = r.bottom + 8;
+    const y = below + el.offsetHeight > innerHeight - 8 ? r.top - el.offsetHeight - 8 : below;
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+  },
+  hide() {
+    Tip.cur = null;
+    if (Tip.el) Tip.el.classList.remove('show');
+  }
+};
+
+const helpTip = (text) => h('span', { class: 'help', tabindex: '0', 'data-tip': text, 'aria-label': text }, '?');
+
+/* Solid status pill: ✓ good, ! warn, ✕ bad. A tip on a warn/bad pill adds a "?" marker. */
+function pill(text, kind, tip) {
+  const ic = { good: ICON.tick, warn: ICON.bang, bad: ICON.x }[kind];
+  return h('span', { class: 'badge ' + (kind || ''), 'data-tip': tip || null, tabindex: tip ? '0' : null },
+    ic ? h('span', { class: 'bi', html: ic }) : null,
+    text,
+    tip && (kind === 'bad' || kind === 'warn') ? h('span', { class: 'bq' }, '?') : null);
+}
+
+/* Small muted line under a row value; null when every child is empty. */
+function mx(...children) {
+  return children.flat().some((c) => c != null && c !== false && c !== '') ? h('div', { class: 'mx' }, ...children) : null;
+}
+
+/* Overview row: icon tile + title + help, pill on the right, value underneath. */
+function metaRow({ icon: ic, title, help, pill: p, value, kind, copy, extra }) {
+  return h('div', { class: 'mrow' },
+    h('div', { class: 'mrow-h' },
+      h('span', { class: 'mi', html: ICON[ic] }),
+      h('span', { class: 'mt' }, title),
+      help ? helpTip(help) : null,
+      h('span', { class: 'spacer' }),
+      copy ? copyBtn(copy, `Copy ${title}`) : null,
+      p),
+    h('div', { class: 'mv' + (kind ? ' ' + kind : '') }, value),
+    extra);
+}
+
 /* =====================================================================
    App state
    ===================================================================== */
@@ -204,6 +298,14 @@ function applyTheme() {
 }
 darkMQ.addEventListener('change', applyTheme);
 
+/* Top-bar quick toggle mirrors settings.widget.enabled. */
+function syncWidgetBtn() {
+  const b = $('#btnWidget');
+  const on = !!(App.settings && App.settings.widget.enabled);
+  b.classList.toggle('on', on);
+  b.setAttribute('aria-pressed', String(on));
+}
+
 function saveSetting(key, value) {
   App.settings[key] = value;
   return chrome.storage.sync.set({ [key]: value });
@@ -214,6 +316,7 @@ function saveSetting(key, value) {
    ===================================================================== */
 async function init() {
   if (App.embedded) document.body.classList.add('embedded');
+  Tip.init();
   App.settings = await seosyncGetSettings();
   applyTheme();
   $('#version').textContent = 'v' + chrome.runtime.getManifest().version;
@@ -233,6 +336,15 @@ async function init() {
     if (App.module === 'settings') switchModule('settings');
   });
   $('#btnRefresh').addEventListener('click', refreshModule);
+  $('#btnWidget .wt-ic').innerHTML = ICON.widget;
+  syncWidgetBtn();
+  $('#btnWidget').addEventListener('click', () => {
+    const on = !App.settings.widget.enabled;
+    saveSetting('widget', Object.assign({}, App.settings.widget, { enabled: on }));
+    syncWidgetBtn();
+    toast(on ? 'Floating widget on: shown on every page' : 'Floating widget off');
+    if (App.module === 'settings') switchModule('settings');
+  });
   $('#btnClose').addEventListener('click', () => sendTab({ type: 'widget:close' }).catch(() => {}));
   let expanded = false;
   $('#btnExpand').addEventListener('click', () => {
@@ -309,8 +421,8 @@ async function refreshModule() {
    MODULE 1 — Detailed SEO
    ===================================================================== */
 const SEO_TABS = [
-  ['overview', 'Overview'], ['headings', 'Headings'], ['links', 'Links'], ['images', 'Images'],
-  ['schema', 'Schema'], ['social', 'Social'], ['advanced', 'Advanced']
+  ['overview', 'Overview', 'book'], ['headings', 'Headings', 'doc'], ['links', 'Links', 'link'], ['images', 'Images', 'image'],
+  ['schema', 'Schema', 'braces'], ['social', 'Social', 'share'], ['advanced', 'Advanced', 'gauge']
 ];
 
 const SEO = {
@@ -338,9 +450,11 @@ const SEO = {
     };
     const tabs = h('div', { class: 'tabs' });
     const pane = h('div', { class: 'pane' });
-    SEO_TABS.forEach(([id, label]) => {
-      const t = h('button', { class: 'tab' + (App.seoTab === id ? ' active' : '') }, label,
-        counts[id] !== undefined ? h('span', { class: 'count' }, fmtNum(counts[id])) : null);
+    SEO_TABS.forEach(([id, label, ic]) => {
+      const t = h('button', {
+        class: 'tab' + (App.seoTab === id ? ' active' : ''), type: 'button',
+        title: counts[id] !== undefined ? `${label}: ${fmtNum(counts[id])}` : null
+      }, h('span', { class: 'tab-ic', html: ICON[ic] }), label);
       t.addEventListener('click', () => {
         App.seoTab = id;
         tabs.querySelectorAll('.tab').forEach((x) => x.classList.remove('active'));
@@ -371,8 +485,8 @@ const SEO = {
 };
 
 /* Re-render a slot once async network data is available. */
-function asyncSlot(build) {
-  const slot = h('div');
+function asyncSlot(build, tag = 'div') {
+  const slot = h(tag, tag === 'span' ? { class: 'slot' } : null);
   slot.append(build(null));
   if (App.net) App.net.then((net) => { if (slot.isConnected) slot.replaceChildren(build(net)); });
   return slot;
@@ -386,138 +500,177 @@ function lengthStatus(len, min, max) {
   return ['Optimal', 'good'];
 }
 
-function tabOverview(d) {
-  const frag = document.createDocumentFragment();
+const HELP = {
+  title: 'The <title> tag: the clickable headline in search results and the browser tab text. Aim for 30–60 characters.',
+  description: 'The meta description: often shown as the snippet under the headline in search results. Aim for 120–160 characters.',
+  url: 'The address of this page, and whether search engines are allowed to index it.',
+  canonical: 'The rel="canonical" link tells search engines which URL is the main version of this page.',
+  robots: 'Meta robots directives (e.g. noindex, nofollow) that control indexing and link following for this page.',
+  xrobots: 'Robots directives sent in the HTTP response header instead of the HTML.',
+  keywords: 'The meta keywords tag. Google ignores it, but some other tools still read it.',
+  words: 'Visible words in the page body. Pages under ~300 words can be seen as thin content.',
+  publisher: 'The publisher named in the page metadata or structured data.',
+  lang: 'The lang attribute on <html>. It tells search engines and screen readers which language the page is in.',
+  author: 'The author named in the page metadata.',
+  reading: 'Estimated reading time at about 230 words per minute.',
+  status: 'The HTTP status code returned when the page is requested.',
+  robotsTxt: 'Whether robots.txt allows crawlers to fetch this URL, and the rule that matched.',
+  viewport: 'The viewport meta tag. Without it, the page will not scale properly on mobile devices.',
+  charset: 'The character encoding declared for the page.'
+};
 
-  // Title
+/* Why the page can't be indexed (empty = indexable), plus whether it canonicalizes elsewhere. */
+function indexability(d, net) {
+  const inspect = net && net.inspect;
+  const directives = [d.robots, d.googlebot, inspect && inspect.xRobotsTag].filter(Boolean).join(',').toLowerCase();
+  const reasons = [];
+  if (/noindex|\bnone\b/.test(directives)) reasons.push('A noindex robots directive is set.');
+  if (net && net.robots && net.robots.exists && !net.robots.allowed) reasons.push(`Blocked by robots.txt (${net.robots.rule}).`);
+  if (inspect && inspect.status >= 400) reasons.push(`The page returns HTTP ${inspect.status}.`);
+  const canonicalized = !!d.canonical && d.canonical.split('#')[0] !== d.url.split('#')[0];
+  return { reasons, canonicalized };
+}
+
+function indexPill(d, net) {
+  const { reasons, canonicalized } = indexability(d, net);
+  if (reasons.length) return pill('Not Indexable', 'bad', reasons.join('\n'));
+  if (!net) return pill('Checking…', '');
+  if (canonicalized) return pill('Canonicalized', 'warn', 'Indexable, but the canonical tag points to another URL, so search engines will usually index that one instead.');
+  return pill('Indexable', 'good', 'No noindex directive, allowed by robots.txt, and the page responds successfully.');
+}
+
+/* Colour for a robots directive value: noindex = bad, nofollow = warn. */
+const directiveKind = (v) => /noindex|\bnone\b/i.test(v || '') ? 'bad' : /nofollow/i.test(v || '') ? 'warn' : '';
+
+/* Compact item for the two-column cards: icon tile, title + help, small value underneath. */
+function metaItem({ icon: ic, title, help, value, kind, sub }) {
+  return h('div', { class: 'mitem' },
+    h('span', { class: 'mi', html: ICON[ic] }),
+    h('div', { class: 'mitem-b' },
+      h('div', { class: 'mitem-h' }, h('span', { class: 'mt' }, title), help ? helpTip(help) : null),
+      h('div', { class: 'mval' + (kind ? ' ' + kind : '') }, value, sub ? h('span', { class: 'sub' }, sub) : null)));
+}
+const missingItem = (props, val) => metaItem(Object.assign(props, val ? { value: val } : { value: 'Missing', kind: 'muted' }));
+
+function tabOverview(d) {
+  const wrap = h('div', { class: 'ov' });
+  const norm = (u) => (u || '').split('#')[0];
+
+  /* ---- Card 1: title, description, URL, canonical ---- */
   const tLen = chars(d.title);
   const [tStatus, tKind] = lengthStatus(tLen, 30, 60);
   const tPx = textWidth(d.title, '20px Arial');
-  frag.append(h('div', { class: 'card' },
-    h('div', { class: 'card-h' },
-      h('div', { class: 'card-t' }, 'Meta Title', badge(tStatus, tKind), d.titleCount > 1 ? badge(`${d.titleCount} title tags`, 'bad') : null),
-      d.title ? copyBtn(d.title) : null),
-    h('div', { class: 'card-v big' + (d.title ? '' : ' empty') }, d.title || 'No <title> tag found'),
-    h('div', { class: 'meta-row' },
-      h('span', { class: 'chip' }, `${tLen} characters`),
-      h('span', { class: 'chip', title: 'Estimated at Google desktop font (20px Arial). Truncation ≈ 580px.' }, `~${tPx}px`),
-      tPx > 580 ? badge('May truncate in SERP', 'warn', 'sm') : null,
-      h('span', { class: 'muted', style: { fontSize: '11px' } }, 'Optimal: 30–60 chars'))));
+  const titleRow = metaRow({
+    icon: 'textT', title: 'Title', help: HELP.title, copy: d.title,
+    pill: pill(`${tLen} characters`, tKind, d.title
+      ? `${tStatus} · about ${tPx}px wide.\nRecommended: 30–60 characters (Google truncates around 580px).`
+      : 'No <title> tag found on this page.'),
+    value: d.title || 'Missing', kind: d.title ? '' : 'missing',
+    extra: mx(tPx > 580 ? badge('May truncate in search results', 'warn', 'sm') : null,
+      d.titleCount > 1 ? badge(`${d.titleCount} <title> tags found`, 'bad', 'sm') : null)
+  });
 
-  // Description
   const dLen = chars(d.description);
   const [dStatus, dKind] = lengthStatus(dLen, 120, 160);
   const dPx = textWidth(d.description, '14px Arial');
-  frag.append(h('div', { class: 'card' },
-    h('div', { class: 'card-h' },
-      h('div', { class: 'card-t' }, 'Meta Description', badge(dStatus, dKind), d.descriptionCount > 1 ? badge(`${d.descriptionCount} tags`, 'bad') : null),
-      d.description ? copyBtn(d.description) : null),
-    h('div', { class: 'card-v' + (d.description ? '' : ' empty') }, d.description || 'No meta description found'),
-    h('div', { class: 'meta-row' },
-      h('span', { class: 'chip' }, `${dLen} characters`),
-      h('span', { class: 'chip', title: 'Estimated at 14px Arial. Truncation ≈ 920px.' }, `~${dPx}px`),
-      h('span', { class: 'muted', style: { fontSize: '11px' } }, 'Optimal: 120–160 chars'))));
+  const descRow = metaRow({
+    icon: 'message', title: 'Description', help: HELP.description, copy: d.description,
+    pill: pill(`${dLen} characters`, dKind, d.description
+      ? `${dStatus} · about ${dPx}px wide.\nRecommended: 120–160 characters (Google truncates around 920px).`
+      : 'No meta description found on this page.'),
+    value: d.description || 'Missing', kind: d.description ? '' : 'missing',
+    extra: mx(d.descriptionCount > 1 ? badge(`${d.descriptionCount} description tags found`, 'bad', 'sm') : null)
+  });
 
-  // URL & canonical — one card, two full-width lines
-  const norm = (u) => (u || '').split('#')[0];
-  let cStatus, cKind;
-  if (!d.canonical) [cStatus, cKind] = ['Missing', 'bad'];
-  else if (norm(d.canonical) === norm(d.url)) [cStatus, cKind] = ['Self-referencing', 'good'];
-  else [cStatus, cKind] = ['Canonicalized', 'warn'];
-  const https = d.url.startsWith('https:');
-  frag.append(h('div', { class: 'card url-card' },
-    h('div', { class: 'url-row' },
-      h('div', { class: 'url-label' }, 'Page URL'),
-      badge(https ? 'HTTPS' : 'HTTP', https ? 'good' : 'warn', 'sm'),
-      h('div', { class: 'url-val', title: d.url }, d.url),
-      copyBtn(d.url, 'Copy URL')),
-    h('div', { class: 'url-row' },
-      h('div', { class: 'url-label' }, 'Canonical'),
-      badge(cStatus, cKind, 'sm'),
-      h('div', { class: 'url-val' + (d.canonical ? '' : ' empty'), title: d.canonical || '' }, d.canonical ? safeLink(d.canonical) : 'No canonical tag'),
-      d.canonical ? copyBtn(d.canonical, 'Copy canonical') : h('span', { style: { width: '26px', flex: 'none' } })),
-    asyncSlot((net) => net && net.inspect && net.inspect.linkCanonical
-      ? h('div', { class: 'meta-row' }, badge('HTTP Link header', 'info', 'sm'), h('span', { class: 'mono muted' }, net.inspect.linkCanonical))
-      : h('span'))));
+  const urlRow = metaRow({
+    icon: 'link', title: 'URL', help: HELP.url, copy: d.url,
+    pill: asyncSlot((net) => indexPill(d, net), 'span'),
+    value: d.url,
+    extra: mx(d.url.startsWith('https:') ? null : badge('Not served over HTTPS', 'warn', 'sm'))
+  });
 
-  // Indexability
-  frag.append(asyncSlot((net) => indexabilityCard(d, net)));
+  const canon = d.canonical;
+  const canonRow = metaRow({
+    icon: 'target', title: 'Canonical', help: HELP.canonical, copy: canon,
+    pill: !canon ? null : norm(canon) === norm(d.url)
+      ? pill('Self-referencing', 'good', 'The canonical points to this same URL, which is the recommended setup.')
+      : pill('Different URL', 'warn', 'The canonical points to another URL, so search engines will usually index that URL instead of this one.'),
+    value: canon ? safeLink(canon) : 'Missing', kind: canon ? '' : 'missing',
+    extra: asyncSlot((net) => net && net.inspect && net.inspect.linkCanonical
+      ? mx(badge('HTTP Link header', 'info', 'sm'), h('span', { class: 'mono' }, net.inspect.linkCanonical))
+      : '')
+  });
+  wrap.append(h('div', { class: 'card meta-card' }, titleRow, descRow, urlRow, canonRow));
 
-  // Metrics
-  const readMin = Math.max(1, Math.round(d.wordCount / 230));
-  frag.append(h('div', { class: 'grid g4' },
-    stat('Word count', fmtNum(d.wordCount), d.wordCount < 300 ? 'warn' : ''),
-    stat('Reading time', h('span', null, readMin, h('small', null, ' min'))),
-    stat('Language', d.lang || '—', d.lang ? '' : 'bad', d.lang ? '' : 'Missing <html lang>'),
+  /* ---- Card 2: robots directives ---- */
+  wrap.append(h('div', { class: 'card mgrid' },
+    missingItem({
+      icon: 'tag', title: 'Robots Tag', help: HELP.robots, kind: directiveKind([d.robots, d.googlebot].join(',')),
+      sub: d.googlebot ? `googlebot: ${d.googlebot}` : null
+    }, d.robots),
     asyncSlot((net) => {
-      const s = net && net.inspect && net.inspect.status;
-      return stat('HTTP status', s ? String(s) : (net ? 'n/a' : '…'), s ? (s < 300 ? 'good' : s < 400 ? 'warn' : 'bad') : '');
+      const x = net && net.inspect && net.inspect.xRobotsTag;
+      const props = { icon: 'server', title: 'X-Robots-Tag', help: HELP.xrobots, kind: directiveKind(x) };
+      return net ? missingItem(props, x) : metaItem(Object.assign(props, { value: 'Checking…', kind: 'muted' }));
     })));
 
-  frag.append(h('div', { class: 'card' },
-    h('div', { class: 'kvlist' },
-      h('div', { class: 'k' }, 'Author'), h('div', { class: 'v' + (d.author ? '' : ' muted') }, d.author || 'Not specified'),
-      h('div', { class: 'k' }, 'Publisher'), h('div', { class: 'v' + (d.publisher ? '' : ' muted') }, d.publisher || 'Not specified'),
-      h('div', { class: 'k' }, 'Meta keywords'), h('div', { class: 'v' + (d.keywords ? '' : ' muted') }, d.keywords || 'Not set (ignored by Google)'),
-      d.published ? [h('div', { class: 'k' }, 'Published'), h('div', { class: 'v' }, d.published)] : null,
-      d.modified ? [h('div', { class: 'k' }, 'Modified'), h('div', { class: 'v' }, d.modified)] : null,
-      h('div', { class: 'k' }, 'Viewport'), h('div', { class: 'v' + (d.viewport ? '' : ' muted') }, d.viewport || 'Missing'),
-      h('div', { class: 'k' }, 'Charset'), h('div', { class: 'v' }, d.charset))));
+  /* ---- Card 3: content details ---- */
+  const readMin = Math.max(1, Math.round(d.wordCount / 230));
+  wrap.append(h('div', { class: 'card mgrid' },
+    missingItem({ icon: 'zap', title: 'Keywords', help: HELP.keywords }, d.keywords),
+    metaItem({ icon: 'doc', title: 'Word Count', help: HELP.words, value: fmtNum(d.wordCount), kind: d.wordCount < 300 ? 'warn' : '' }),
+    missingItem({ icon: 'idcard', title: 'Publisher', help: HELP.publisher }, d.publisher),
+    missingItem({ icon: 'translate', title: 'Lang', help: HELP.lang }, d.lang),
+    missingItem({ icon: 'user', title: 'Author', help: HELP.author }, d.author),
+    metaItem({ icon: 'clock', title: 'Reading Time', help: HELP.reading, value: `${readMin} min` })));
 
-  // Counters
+  /* ---- Card 4: heading / image / link counts ---- */
   const hc = [1, 2, 3, 4, 5, 6].map((l) => d.headings.filter((x) => x.level === l).length);
   const httpLinks = d.links.filter((l) => l.type !== 'other');
-  frag.append(h('div', { class: 'section-title' }, 'Quick summary'));
-  frag.append(h('div', { class: 'grid g8' },
-    hc.map((n, i) => {
-      const s = h('div', { class: 'stat compact ' + (i === 0 && n !== 1 ? (n ? 'warn' : 'bad') : ''), style: { cursor: 'pointer' } },
-        h('div', { class: 'k' }, 'H' + (i + 1)), h('div', { class: 'v' }, n));
-      s.addEventListener('click', () => gotoSeoTab('headings'));
-      return s;
-    }),
-    (() => { const s = stat('Images', fmtNum(d.images.length)); s.classList.add('compact'); s.style.cursor = 'pointer'; s.onclick = () => gotoSeoTab('images'); return s; })(),
-    (() => { const s = stat('Links', fmtNum(httpLinks.length)); s.classList.add('compact'); s.style.cursor = 'pointer'; s.onclick = () => gotoSeoTab('links'); return s; })()));
+  const count = (label, n, tab, cls) => h('button', { type: 'button', class: 'hc ' + (cls || ''), title: `Open the ${tab} tab`, onclick: () => gotoSeoTab(tab) },
+    h('b', null, label), h('span', null, fmtNum(n)));
+  wrap.append(h('div', { class: 'card hc-card' },
+    h('span', { class: 'mi', html: ICON.list }),
+    h('div', { class: 'hc-row' },
+      hc.map((n, i) => count('H' + (i + 1), n, 'headings', i === 0 && n !== 1 ? (n ? 'warn' : 'bad') : '')),
+      h('span', { class: 'spacer' }),
+      count('Images', d.images.length, 'images', 'wide'),
+      count('Links', httpLinks.length, 'links', 'wide'))));
 
-  // Technical links
-  frag.append(h('div', { class: 'section-title' }, 'Technical files'));
-  frag.append(asyncSlot((net) => technicalCard(d, net)));
-  return frag;
+  /* ---- Card 5: technical signals ---- */
+  wrap.append(h('div', { class: 'card mgrid' },
+    asyncSlot((net) => {
+      const ins = net && net.inspect;
+      const s = ins && ins.status;
+      return metaItem({
+        icon: 'pulse', title: 'HTTP Status', help: HELP.status,
+        value: !net ? 'Checking…' : s ? `${s} ${ins.statusText || ''}`.trim() : 'Not available',
+        kind: !s ? 'muted' : s < 300 ? 'good' : s < 400 ? 'warn' : 'bad',
+        sub: ins && ins.redirected ? `Redirected to ${ins.finalUrl}` : null
+      });
+    }),
+    asyncSlot((net) => {
+      const r = net && net.robots;
+      const props = { icon: 'file', title: 'robots.txt', help: HELP.robotsTxt };
+      if (!net) return metaItem(Object.assign(props, { value: 'Checking…', kind: 'muted' }));
+      if (!r || !r.exists) return metaItem(Object.assign(props, { value: 'No robots.txt found', kind: 'muted' }));
+      return metaItem(Object.assign(props, r.allowed
+        ? { value: 'Allowed', kind: 'good', sub: r.rule || 'No matching rule' }
+        : { value: 'Disallowed', kind: 'bad', sub: r.rule }));
+    }),
+    metaItem({ icon: 'phone', title: 'Viewport', help: HELP.viewport, value: d.viewport || 'Missing', kind: d.viewport ? '' : 'bad' }),
+    missingItem({ icon: 'code', title: 'Charset', help: HELP.charset }, d.charset),
+    d.published ? metaItem({ icon: 'calendar', title: 'Published', value: d.published }) : null,
+    d.modified ? metaItem({ icon: 'calendar', title: 'Modified', value: d.modified }) : null));
+
+  /* ---- Card 6: technical files ---- */
+  wrap.append(asyncSlot((net) => technicalCard(d, net)));
+  return wrap;
 }
 
 function gotoSeoTab(id) {
   App.seoTab = id;
   switchModule('seo');
-}
-
-function indexabilityCard(d, net) {
-  const directives = [d.robots, d.googlebot, net && net.inspect && net.inspect.xRobotsTag].filter(Boolean).join(',').toLowerCase();
-  const noindex = /noindex|\bnone\b/.test(directives);
-  const nofollow = /nofollow|\bnone\b/.test(directives);
-  const blocked = net && net.robots && net.robots.exists && !net.robots.allowed;
-  const status = net && net.inspect && net.inspect.status;
-  const badStatus = status && status >= 400;
-  const canonicalized = d.canonical && d.canonical.split('#')[0] !== d.url.split('#')[0];
-
-  let label, kind;
-  if (noindex) [label, kind] = ['Noindex', 'bad'];
-  else if (blocked) [label, kind] = ['Blocked by robots.txt', 'bad'];
-  else if (badStatus) [label, kind] = [`HTTP ${status}`, 'bad'];
-  else if (canonicalized) [label, kind] = ['Indexable · canonicalized', 'warn'];
-  else [label, kind] = ['Indexable', 'good'];
-
-  const row = (k, v, b) => [h('div', { class: 'k' }, k), h('div', { class: 'v' }, v ? h('span', { class: 'mono' }, v) : h('span', { class: 'muted' }, 'Not set'), b ? [' ', b] : null)];
-  return h('div', { class: 'card' },
-    h('div', { class: 'card-h' }, h('div', { class: 'card-t' }, 'Indexability & Directives', badge(label, kind)),
-      nofollow ? badge('Links: nofollow', 'warn') : null),
-    h('div', { class: 'kvlist' },
-      row('Meta robots', d.robots),
-      d.googlebot ? row('Googlebot', d.googlebot) : null,
-      row('X-Robots-Tag', net ? (net.inspect && net.inspect.xRobotsTag) : '…'),
-      [h('div', { class: 'k' }, 'robots.txt'), h('div', { class: 'v' },
-        !net ? h('span', { class: 'muted' }, 'Checking…')
-          : !net.robots || !net.robots.exists ? h('span', { class: 'muted' }, 'No robots.txt found')
-            : net.robots.allowed ? [badge('Allowed', 'good', 'sm'), ' ', h('span', { class: 'mono muted' }, net.robots.rule || 'no matching rule')]
-              : [badge('Disallowed', 'bad', 'sm'), ' ', h('span', { class: 'mono' }, net.robots.rule)])]));
 }
 
 function technicalCard(d, net) {
@@ -853,6 +1006,10 @@ function tabSocial(d) {
 }
 
 /* ---------------- Tab: Advanced ---------------- */
+/* Coloured letter tile for an external tool (no third-party logos are bundled). */
+function toolIcon(color, abbr) {
+  return h('span', { class: 'ti', style: { background: color }, 'aria-hidden': 'true' }, abbr);
+}
 function tabAdvanced(d) {
   const frag = document.createDocumentFragment();
   const u = encodeURIComponent(d.url);
@@ -875,7 +1032,7 @@ function tabAdvanced(d) {
   frag.append(h('div', { class: 'section-title', style: { marginTop: '0' } }, 'External SEO tools', h('span', { class: 'muted', style: { fontWeight: 500 } }, 'Opens with this page pre-filled')));
   frag.append(h('div', { class: 'tool-grid' }, tools.map(([n, desc, url, color, abbr]) =>
     h('button', { class: 'tool', title: url, onclick: () => openTab(url) },
-      h('span', { class: 'ti', style: { background: color } }, abbr),
+      toolIcon(color, abbr),
       h('span', { style: { minWidth: 0 } }, h('div', { class: 'tn' }, n), h('div', { class: 'td' }, desc))))));
 
   // Utilities
@@ -1338,7 +1495,7 @@ const Settings = {
     wrap.append(h('div', { class: 'section-title', style: { marginTop: 0 } }, 'Floating side widget'));
     wrap.append(h('div', { class: 'card set-card' },
       row('Enable Floating Side Widget', 'Shows a draggable 48px button on every web page for one-click access to all tools.',
-        toggle('', s.widget.enabled, (v) => { saveWidget({ enabled: v }); toast(v ? 'Widget enabled on all pages' : 'Widget disabled'); })),
+        toggle('', s.widget.enabled, (v) => { saveWidget({ enabled: v }); syncWidgetBtn(); toast(v ? 'Widget enabled on all pages' : 'Widget disabled'); })),
       row('Dock side', 'You can also drag the button across the screen to switch sides.',
         seg([['left', 'Left'], ['right', 'Right']], s.widget.side, (v) => saveWidget({ side: v }))),
       row('Reset position', 'Move the button back to the vertical centre.',
@@ -1496,6 +1653,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'sync' || !App.settings) return;
   for (const k of Object.keys(changes)) if (k in App.settings) App.settings[k] = seosyncMerge({ [k]: changes[k].newValue })[k];
   if (changes.theme) applyTheme();
+  if (changes.widget) syncWidgetBtn();
 });
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

@@ -1,15 +1,13 @@
 {
   "manifest_version": 3,
-  "name": "SEO Sync — SEO Inspector & Link Highlighter",
+  "name": "SEO Sync: SEO Checker & Link Highlighter",
   "short_name": "SEO Sync",
   "version": "1.0.0",
-  "description": "All-in-one on-page SEO audit, Dofollow/Nofollow link highlighter, floating side widget and image/SVG asset downloader.",
+  "description": "On-page SEO checker: meta tags, headings, schema, dofollow/nofollow link highlighter, font inspector and image/SVG downloader.",
   "permissions": [
-    "activeTab",
     "scripting",
     "storage",
     "downloads",
-    "tabs",
     "contentSettings",
     "declarativeNetRequestWithHostAccess"
   ],
@@ -45,7 +43,8 @@
   "web_accessible_resources": [
     {
       "resources": ["popup.html"],
-      "matches": ["http://*/*", "https://*/*"]
+      "matches": ["http://*/*", "https://*/*"],
+      "use_dynamic_url": true
     }
   ],
   "commands": {
