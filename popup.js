@@ -56,6 +56,10 @@ const ICON = {
   list: svg('<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'),
   widget: svg('<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="16" cy="12" r="2.5"/>'),
   calendar: svg('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>'),
+  percent: svg('<path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>'),
+  layers: svg('<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 12 10 5 10-5"/><path d="m2 17 10 5 10-5"/>'),
+  globe: svg('<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20"/>'),
+  userSearch: svg('<circle cx="10" cy="8" r="4"/><path d="M2 21a8 8 0 0 1 11.5-7.2"/><circle cx="18" cy="17" r="3"/><path d="m22 21-1.8-1.8"/>'),
   // Status pills
   tick: svg('<path d="M20 6 9 17l-5-5"/>', 3.4),
   x: svg('<path d="M18 6 6 18M6 6l12 12"/>', 3.4),
@@ -280,6 +284,10 @@ const App = {
   imgFilter: 'all',
   assets: null,
   assetState: { filter: 'all', hideSmall: false, selected: new Set(), q: '' },
+  density: null,
+  tech: null,
+  whois: null,
+  dns: null,
   pageChanged: false
 };
 
@@ -322,7 +330,7 @@ async function init() {
   $('#version').textContent = 'v' + chrome.runtime.getManifest().version;
 
   // Rail icons
-  const railIcons = { seo: 'seo', highlighter: 'link', assets: 'image', inspector: 'type', settings: 'settings' };
+  const railIcons = { seo: 'seo', density: 'percent', tech: 'layers', whois: 'globe', highlighter: 'link', assets: 'image', inspector: 'type', settings: 'settings' };
   document.querySelectorAll('.rail-btn').forEach((b) => {
     b.querySelector('.ri').innerHTML = ICON[railIcons[b.dataset.module]];
     b.addEventListener('click', () => switchModule(b.dataset.module));
@@ -413,6 +421,9 @@ async function refreshModule() {
   App.pageChanged = false;
   if (App.module === 'seo') { App.seo = null; App.net = null; }
   if (App.module === 'assets') { App.assets = null; App.assetState.selected.clear(); }
+  if (App.module === 'density') App.density = null;
+  if (App.module === 'tech') App.tech = null;
+  if (App.module === 'whois') { App.whois = null; App.dns = null; }
   switchModule(App.module);
   setTimeout(() => btn.classList.remove('spin'), 600);
 }
@@ -1208,6 +1219,7 @@ const Highlighter = {
 
   update(patch) {
     Object.assign(Highlighter.hs, patch);
+    if (patch.mode && patch.mode !== 'off') Highlighter.hs.lastMode = patch.mode;
     Highlighter.drawPreview();
     // Instant preview on this tab, then persist (debounced) so every tab syncs via storage.onChanged.
     sendTab({ type: 'hl:preview', settings: Highlighter.hs }).then(() => Highlighter.refreshList()).catch(() => {});
@@ -1503,7 +1515,7 @@ const Settings = {
 
     wrap.append(h('div', { class: 'section-title' }, 'Appearance & behaviour'));
     const modSel = h('select', { class: 'input', style: { width: '180px' } },
-      [['seo', 'Detailed SEO'], ['highlighter', 'Link Highlighter'], ['assets', 'Asset Downloader'], ['inspector', 'Font Inspector'], ['settings', 'Quick Settings']].map(([v, l]) => h('option', { value: v }, l)));
+      [['seo', 'Detailed SEO'], ['density', 'Keyword Density'], ['tech', 'Technologies'], ['whois', 'Whois & DNS'], ['highlighter', 'Link Highlighter'], ['assets', 'Asset Downloader'], ['inspector', 'Font Inspector'], ['settings', 'Quick Settings']].map(([v, l]) => h('option', { value: v }, l)));
     modSel.value = s.defaultModule;
     modSel.addEventListener('change', () => { saveSetting('defaultModule', modSel.value); toast('Saved'); });
     wrap.append(h('div', { class: 'card set-card' },
@@ -1519,7 +1531,7 @@ const Settings = {
       row('Turn off everywhere', 'Removes highlights from all open tabs.',
         h('button', { class: 'btn sm danger', onclick: () => { saveSetting('highlighter', Object.assign({}, App.settings.highlighter, { mode: 'off' })); toast('Highlighter turned off'); switchModule('settings'); } }, 'Turn off')),
       row('Reset colours & style', 'Yellow dofollow, red nofollow, 2px solid.',
-        h('button', { class: 'btn sm', onclick: () => { saveSetting('highlighter', Object.assign({}, SEOSYNC_DEFAULTS.highlighter, { mode: App.settings.highlighter.mode })); toast('Highlighter style reset'); } }, 'Reset'))));
+        h('button', { class: 'btn sm', onclick: () => { saveSetting('highlighter', Object.assign({}, SEOSYNC_DEFAULTS.highlighter, { mode: App.settings.highlighter.mode, lastMode: App.settings.highlighter.lastMode })); toast('Highlighter style reset'); } }, 'Reset'))));
 
     wrap.append(h('div', { class: 'section-title' }, 'Keyboard shortcuts'));
     wrap.append(h('div', { class: 'card set-card' },
@@ -1637,11 +1649,507 @@ const Inspector = {
   }
 };
 
+function errorState(title, text) {
+  return h('div', { class: 'state-full' }, h('div', { html: ICON.alert }), h('b', null, title), text ? h('div', null, text) : null);
+}
+
+/* =====================================================================
+   MODULE 6 — Keyword Density
+   ===================================================================== */
+function foundIn(x) {
+  if (!x.t && !x.d && !x.h1) return h('span', { class: 'muted' }, '–');
+  const chip = (on, label, tip) => h('span', { class: 'fi-chip' + (on ? '' : ' off'), 'data-tip': on ? tip : null }, label);
+  return h('span', { class: 'fi-set' }, chip(x.t, 'T', 'In the title'), chip(x.d, 'D', 'In the meta description'), chip(x.h1, 'H1', 'In the H1 heading'));
+}
+
+const Density = {
+  n: 1,
+  q: '',
+  exclude: false,
+  limit: 200,
+
+  render(main) {
+    if (!App.density) {
+      main.append(loading('Counting keywords…'));
+      sendTab({ type: 'density:collect', excludeChrome: Density.exclude }).then((r) => {
+        if (!r || r.error || !r.lists) throw new Error(r && r.error);
+        App.density = r;
+        if (App.module === 'density') { main.replaceChildren(); Density.render(main); }
+      }).catch(() => {
+        if (App.module === 'density') main.replaceChildren(errorState('Could not read the page', 'Reload the tab and try again.'));
+      });
+      return;
+    }
+    const d = App.density;
+    const top = h('div', { class: 'dens-top' });
+    const pane = h('div', { class: 'pane' });
+    main.append(top, pane);
+
+    const list = () => d.lists[Density.n - 1];
+    const pct = (c) => (d.totalWords ? (c / d.totalWords * 100).toFixed(2) : '0.00') + '%';
+    const visible = () => { const items = list().items; return Density.q ? items.filter((x) => x.k.includes(Density.q)) : items; };
+
+    const tabs = h('div', { class: 'ngram-tabs', role: 'tablist' });
+    d.lists.forEach((l) => {
+      const b = h('button', { type: 'button', role: 'tab', class: 'ngram' + (l.n === Density.n ? ' active' : '') },
+        h('span', null, `${l.n} word${l.n > 1 ? 's' : ''}`), h('b', null, fmtNum(l.total)));
+      b.addEventListener('click', () => {
+        Density.n = l.n;
+        Density.limit = 200;
+        tabs.querySelectorAll('.ngram').forEach((x) => x.classList.toggle('active', x === b));
+        draw();
+      });
+      tabs.append(b);
+    });
+
+    const search = h('input', { class: 'input', placeholder: 'Search keyword…', value: Density.q });
+    search.addEventListener('input', () => { Density.q = search.value.trim().toLowerCase(); Density.limit = 200; draw(); });
+    const copyLabel = h('span');
+    const copyAll = h('button', { class: 'btn sm', title: 'Copy keyword, count and density for the rows shown' }, icon('copy'), copyLabel);
+    copyAll.addEventListener('click', () => copyText(visible().map((x) => `${x.k}\t${x.c}\t${pct(x.c)}`).join('\n')));
+    const note = h('div', { class: 'dens-note' });
+    top.append(tabs,
+      h('div', { class: 'toolbar', style: { marginTop: '10px' } },
+        h('div', { class: 'search' }, h('span', { html: ICON.search }), search),
+        toggle('Exclude header & footer', Density.exclude, (v) => { Density.exclude = v; App.density = null; switchModule('density'); }),
+        copyAll,
+        h('button', { class: 'btn sm', title: 'Export every list (1–5 words) as CSV', onclick: () => Density.exportCSV() }, icon('download'), 'CSV')),
+      note);
+
+    const draw = (keepScroll) => {
+      const l = list();
+      const rows = visible();
+      copyLabel.textContent = `Copy ${fmtNum(rows.length)}`;
+      note.replaceChildren(...[
+        Density.n > 1 ? h('span', null, 'Phrases used at least twice ·') : null,
+        h('span', null, 'Density = count ÷ ', h('b', null, fmtNum(d.totalWords)), ' words',
+          d.excludeChrome ? ` (${fmtNum(d.excludedWords)} header, nav & footer words left out)` : ''),
+        helpTip('How often a word or phrase appears, as a share of all words on the page. Stop words such as "the" and "and" are not counted as keywords.\nT = in the title, D = in the meta description, H1 = in the main heading.')
+      ].filter(Boolean));
+      pane.replaceChildren();
+      if (!keepScroll) pane.scrollTop = 0;
+      if (!rows.length) {
+        pane.append(emptyState('search', Density.q ? 'No keywords match' : 'No keywords found',
+          Density.q ? 'Try another search.' : Density.n > 1 ? 'No phrase of this length repeats on the page.' : 'This page has no readable text.'));
+        return;
+      }
+      const max = rows.reduce((m, x) => Math.max(m, x.c), 1);
+      const tbody = h('tbody');
+      rows.slice(0, Density.limit).forEach((x) => tbody.append(h('tr', null,
+        h('td', { class: 'kw' }, x.k),
+        h('td', { class: 'fi' }, foundIn(x)),
+        h('td', { class: 'num' }, fmtNum(x.c)),
+        h('td', { class: 'num' }, h('span', { class: 'dbar' }, h('i', { style: { width: Math.max(4, x.c / max * 100) + '%' } })), pct(x.c)))));
+      pane.append(h('div', { class: 'card dcard' }, h('table', { class: 'dtable' },
+        h('thead', null, h('tr', null, h('th', null, 'Keyword'), h('th', { class: 'fi' }, 'Found in'), h('th', { class: 'num' }, 'Count'), h('th', { class: 'num' }, 'Density'))),
+        tbody)));
+      if (rows.length > Density.limit) {
+        pane.append(h('div', { class: 'more' }, h('button', { class: 'btn', onclick: () => { Density.limit += 500; draw(true); } },
+          `Show more (${fmtNum(rows.length - Density.limit)} remaining)`)));
+      } else if (!Density.q && l.total > l.items.length) {
+        pane.append(h('div', { class: 'more muted' }, `Showing the top ${fmtNum(l.items.length)} of ${fmtNum(l.total)}.`));
+      }
+    };
+    draw();
+  },
+
+  exportCSV() {
+    const d = App.density;
+    if (!d) return;
+    const rows = [['Keyword', 'Words', 'Count', 'Density %', 'In title', 'In description', 'In H1']];
+    d.lists.forEach((l) => l.items.forEach((x) => rows.push([x.k, l.n, x.c, d.totalWords ? (x.c / d.totalWords * 100).toFixed(2) : '0',
+      x.t ? 'yes' : '', x.d ? 'yes' : '', x.h1 ? 'yes' : ''])));
+    exportCSV(rows, 'keyword-density');
+  }
+};
+
+/* =====================================================================
+   MODULE 7 — Technologies
+   ===================================================================== */
+function techInitials(name) {
+  const w = name.split(/\s+/).filter(Boolean);
+  const second = w.slice(1).find((x) => /^[A-Z0-9]/.test(x));
+  return ((w[0] || '?')[0] + (second ? second[0] : '')).toUpperCase();
+}
+
+// Bundled brand logo (lib/tech-icons.js), or coloured initials when there is none.
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function techLogo(t) {
+  const entry = (globalThis.SEOSYNC_TECH_ICONS || {})[t.name];
+  if (!entry) return h('span', { class: 'tech-logo tech-ic', style: { color: t.color } }, techInitials(t.name));
+  const [hex, d] = entry;
+  const n = parseInt(hex, 16);
+  const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  const lum = 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+  const tone = lum > 0.62 ? ' hi' : ''; // near-white logos get a dark fill (see .tech-logo.hi)
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(SVG_NS, 'path');
+  path.setAttribute('d', d);
+  svg.append(path);
+  return h('span', { class: 'tech-logo' + tone, style: `--brand:#${hex}` }, svg);
+}
+
+const Tech = {
+  render(main) {
+    if (!App.tech) {
+      main.append(loading('Detecting technologies…'));
+      bg({ type: 'tech:detect', tabId: App.tabId, url: App.url }).then((r) => {
+        if (!r || r.error || !r.techs) throw new Error((r && r.error) || 'No response from the page.');
+        App.tech = r;
+        if (App.module === 'tech') { main.replaceChildren(); Tech.render(main); }
+      }).catch((e) => {
+        if (App.module === 'tech') main.replaceChildren(errorState('Could not analyse this page', String(e.message || e)));
+      });
+      return;
+    }
+    const list = App.tech.techs;
+    const pane = h('div', { class: 'pane' });
+    main.append(pane);
+    const csvRows = () => [['Category', 'Technology', 'Version', 'Detected from', 'Website'],
+      ...list.map((t) => [t.cat, t.name, t.version, t.via.join('; '), t.web])];
+    pane.append(h('div', { class: 'card tech-head' },
+      h('div', { class: 'card-t' }, 'Technologies', badge(`${list.length} detected`, 'primary', 'sm')),
+      h('span', { class: 'spacer' }),
+      h('button', { class: 'btn sm', onclick: () => copyText(list.map((t) => `${t.cat}: ${t.name}${t.version ? ' ' + t.version : ''}`).join('\n')) }, icon('copy'), 'Copy'),
+      h('button', { class: 'btn sm', onclick: () => exportCSV(csvRows(), 'technologies') }, icon('download'), 'Export CSV')));
+    if (!list.length) {
+      pane.append(emptyState('layers', 'No technologies detected', 'SEO Sync found no known scripts, frameworks or server signatures on this page.'));
+      return;
+    }
+    const groups = new Map();
+    list.forEach((t) => { if (!groups.has(t.cat)) groups.set(t.cat, []); groups.get(t.cat).push(t); });
+    const cols = h('div', { class: 'tech-cols' });
+    for (const [cat, items] of groups) {
+      cols.append(h('div', { class: 'tech-group' },
+        h('div', { class: 'tech-cat' }, cat),
+        items.map((t) => h('div', { class: 'tech-item', 'data-tip': 'Detected from ' + t.via.join(', ') },
+          techLogo(t),
+          h('span', { class: 'tech-name' },
+            t.web ? h('a', { href: t.web, onclick: (e) => { e.preventDefault(); openTab(t.web); } }, t.name) : h('span', null, t.name),
+            t.version ? h('span', { class: 'tech-ver' }, t.version) : null)))));
+    }
+    pane.append(cols, h('div', { class: 'mode-note', style: { margin: '2px 2px 4px' } }, icon('info'),
+      App.tech.headersChecked
+        ? 'Detected from this page’s scripts, markup and HTTP headers. Tools that leave no trace on the page can’t be detected.'
+        : 'Detected from this page’s scripts and markup. The HTTP headers could not be fetched, so servers and hosting may be missing.'));
+  }
+};
+
+/* =====================================================================
+   MODULE 8 — Whois & DNS
+   ===================================================================== */
+const RDAP_STATUS = {
+  'active': 'The domain is registered and active.',
+  'client transfer prohibited': 'The registrar has locked the domain against transfers. This is normal protection.',
+  'client delete prohibited': 'The registrar blocks deletion of the domain.',
+  'client update prohibited': 'The registrar blocks changes to the domain record.',
+  'client renew prohibited': 'The registrar blocks renewal of the domain.',
+  'client hold': 'The registrar has suspended the domain, so it does not resolve.',
+  'server transfer prohibited': 'The registry has locked the domain against transfers.',
+  'server delete prohibited': 'The registry blocks deletion of the domain.',
+  'server update prohibited': 'The registry blocks changes to the domain record.',
+  'server renew prohibited': 'The registry blocks renewal of the domain.',
+  'server hold': 'The registry has suspended the domain, so it does not resolve.',
+  'redemption period': 'The registration has expired. The owner can still restore it before it is deleted.',
+  'pending delete': 'The domain will be deleted and released soon.',
+  'pending transfer': 'A transfer to another registrar is in progress.',
+  'auto renew period': 'The registration was just renewed automatically.',
+  'inactive': 'The domain has no name servers, so it does not resolve.'
+};
+const WHOIS_HELP = {
+  domain: 'The registered domain this page belongs to.',
+  registrar: 'The company the domain is registered through.',
+  ianaId: 'The registrar’s accreditation number at IANA.',
+  created: 'When the domain was first registered. Older domains are not ranked higher for their age alone, but the date shows the site’s history.',
+  expires: 'When the current registration ends unless it is renewed.',
+  updated: 'When the domain record was last changed at the registry.',
+  status: 'EPP status codes set by the registrar or registry. Hover a status for its meaning.',
+  ns: 'The DNS servers that answer for this domain.',
+  dnssec: 'Whether the domain’s DNS records are cryptographically signed.',
+  registrant: 'The domain owner, where the registrar publishes it. Most owners are hidden for privacy.',
+  abuse: 'Where to report abuse (spam, phishing, malware) to the registrar.'
+};
+
+function vcardValue(ent, key) {
+  const props = ent && Array.isArray(ent.vcardArray) && ent.vcardArray[1];
+  const p = Array.isArray(props) && props.find((x) => x[0] === key);
+  if (!p) return '';
+  return Array.isArray(p[3]) ? p[3].filter(Boolean).join(', ') : String(p[3] || '');
+}
+function vcardCountry(ent) {
+  const props = ent && Array.isArray(ent.vcardArray) && ent.vcardArray[1];
+  const p = Array.isArray(props) && props.find((x) => x[0] === 'adr');
+  if (!p) return '';
+  return (p[1] && p[1].cc) || (Array.isArray(p[3]) ? p[3][6] || '' : '');
+}
+function findEntity(entities, role) {
+  for (const e of entities || []) {
+    if ((e.roles || []).includes(role)) return e;
+    const inner = findEntity(e.entities, role);
+    if (inner) return inner;
+  }
+  return null;
+}
+
+function rdapSummary(j, rel) {
+  const ev = (a) => {
+    const e = (j.events || []).find((x) => x.eventAction === a) || ((rel && rel.events) || []).find((x) => x.eventAction === a);
+    return e ? e.eventDate : '';
+  };
+  const registrar = findEntity(j.entities, 'registrar') || findEntity(rel && rel.entities, 'registrar');
+  const abuse = findEntity(registrar && registrar.entities, 'abuse') || findEntity(rel && rel.entities, 'abuse') || findEntity(j.entities, 'abuse');
+  const registrant = findEntity(rel && rel.entities, 'registrant') || findEntity(j.entities, 'registrant');
+  const iana = registrar && (registrar.publicIds || []).find((p) => /iana/i.test(p.type || ''));
+  const org = registrant ? (vcardValue(registrant, 'org') || vcardValue(registrant, 'fn')) : '';
+  return {
+    name: (j.ldhName || '').toLowerCase(),
+    unicode: j.unicodeName && j.unicodeName.toLowerCase() !== (j.ldhName || '').toLowerCase() ? j.unicodeName : '',
+    registrar: vcardValue(registrar, 'fn') || (registrar && registrar.handle) || '',
+    ianaId: iana ? String(iana.identifier) : '',
+    created: ev('registration'), expires: ev('expiration'), updated: ev('last changed'),
+    status: j.status || [],
+    ns: (j.nameservers || []).map((n) => (n.ldhName || n.unicodeName || '').toLowerCase().replace(/\.$/, '')).filter(Boolean),
+    dnssec: j.secureDNS ? (j.secureDNS.delegationSigned ? 'signed' : 'unsigned') : '',
+    registrantOrg: org && !/redact|privacy|withheld|not disclosed|data protected/i.test(org) ? org : '',
+    registrantCountry: registrant ? vcardCountry(registrant) : '',
+    hasRegistrant: !!registrant,
+    abuseEmail: vcardValue(abuse, 'email'),
+    abusePhone: vcardValue(abuse, 'tel').replace(/^tel:/i, '')
+  };
+}
+
+function fmtUtc(s) {
+  const d = new Date(s);
+  return isNaN(d) ? String(s) : d.toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+}
+function domainAge(s) {
+  const d = new Date(s), now = new Date();
+  if (isNaN(d)) return '';
+  let months = (now.getUTCFullYear() - d.getUTCFullYear()) * 12 + now.getUTCMonth() - d.getUTCMonth();
+  if (now.getUTCDate() < d.getUTCDate()) months--;
+  const y = Math.floor(months / 12), m = months % 12;
+  const part = (n, u) => `${n} ${u}${n === 1 ? '' : 's'}`;
+  return y ? part(y, 'year') + (m ? ', ' + part(m, 'month') : '') : part(Math.max(0, m), 'month');
+}
+
+const NS_PROVIDERS = [
+  [/\.ns\.cloudflare\.com$/, 'Cloudflare'], [/awsdns/, 'Amazon Route 53'], [/domaincontrol\.com$/, 'GoDaddy'],
+  [/googledomains\.com$|^ns-cloud-[a-z]\d/, 'Google Cloud DNS'], [/azure-dns\./, 'Azure DNS'], [/nsone\.net$/, 'NS1'],
+  [/dnsimple/, 'DNSimple'], [/digitalocean\.com$/, 'DigitalOcean'], [/vercel-dns\.com$/, 'Vercel'], [/netlify/, 'Netlify'],
+  [/registrar-servers\.com$/, 'Namecheap'], [/dns-parking\.com$|hostinger/, 'Hostinger'], [/wixdns\.net$/, 'Wix'],
+  [/squarespacedns|squarespace/, 'Squarespace'], [/shopify/, 'Shopify'], [/dynect\.net$/, 'Oracle Dyn'], [/ultradns/, 'UltraDNS'],
+  [/akam\.net$/, 'Akamai'], [/bluehost\.com$/, 'Bluehost'], [/siteground/, 'SiteGround'], [/namebright/, 'NameBright'],
+  [/name-services\.com$/, 'Enom'], [/hover\.com$/, 'Hover'], [/porkbun\.com$/, 'Porkbun'], [/dns\.he\.net$/, 'Hurricane Electric'],
+  [/linode\.com$/, 'Linode'], [/ovh\.net$/, 'OVHcloud'], [/hetzner/, 'Hetzner'], [/gandi\.net$/, 'Gandi'], [/name\.com$/, 'Name.com'],
+  [/ui-dns\.|ionos/, 'IONOS'], [/webflow/, 'Webflow']
+];
+const MX_PROVIDERS = [
+  [/google\.com$|googlemail\.com$/, 'Google Workspace'], [/outlook\.com$/, 'Microsoft 365'], [/zoho\./, 'Zoho Mail'],
+  [/protonmail|proton\.me/, 'Proton Mail'], [/mimecast/, 'Mimecast'], [/pphosted\.com|ppe-hosted/, 'Proofpoint'],
+  [/mailgun\.org$/, 'Mailgun'], [/sendgrid\.net$/, 'SendGrid'], [/amazonaws\.com$|amazonses/, 'Amazon SES'],
+  [/secureserver\.net$/, 'GoDaddy'], [/registrar-servers\.com$|privateemail\.com$/, 'Namecheap'], [/yandex/, 'Yandex Mail'],
+  [/icloud\.com$/, 'iCloud Mail'], [/messagingengine\.com$|fastmail/, 'Fastmail'], [/barracudanetworks/, 'Barracuda'],
+  [/titan\.email$/, 'Titan'], [/hostinger/, 'Hostinger']
+];
+const dnsProvider = (hosts, list) => { for (const x of hosts) for (const [re, name] of list) if (re.test(x)) return name; return ''; };
+const txtValue = (v) => {
+  const parts = String(v || '').match(/"((?:[^"\\]|\\.)*)"/g);
+  return parts ? parts.map((p) => p.slice(1, -1).replace(/\\(.)/g, '$1')).join('') : String(v || '');
+};
+const TXT_KINDS = [
+  [/^v=spf1/i, 'SPF'], [/^v=DMARC1/i, 'DMARC'], [/^google-site-verification=/i, 'Google verification'], [/^MS=/, 'Microsoft verification'],
+  [/^facebook-domain-verification=/i, 'Meta verification'], [/^apple-domain-verification=/i, 'Apple verification'],
+  [/^(?:atlassian|stripe|docusign|zoom|adobe-idp-site|openai|anthropic)[\w-]*-verification|^[\w-]+-site-verification=/i, 'Site verification'],
+  [/^v=DKIM1/i, 'DKIM']
+];
+
+const Whois = {
+  tab: 'whois',
+
+  render(main) {
+    const pane = h('div', { class: 'pane' });
+    main.append(pane);
+    const body = h('div');
+    const tabs = h('div', { class: 'subtabs', role: 'tablist' });
+    [['whois', 'Whois', 'userSearch'], ['dns', 'DNS', 'server']].forEach(([id, label, ic]) => {
+      const b = h('button', { type: 'button', role: 'tab', class: 'subtab' + (Whois.tab === id ? ' active' : '') },
+        h('span', { class: 'tab-ic', html: ICON[ic] }), label);
+      b.addEventListener('click', () => {
+        Whois.tab = id;
+        tabs.querySelectorAll('.subtab').forEach((x) => x.classList.toggle('active', x === b));
+        Whois.draw(body);
+      });
+      tabs.append(b);
+    });
+    pane.append(tabs, body);
+    Whois.draw(body);
+  },
+
+  draw(body) {
+    body.replaceChildren();
+    if (Whois.tab === 'dns') Whois.drawDns(body); else Whois.drawWhois(body);
+  },
+
+  // Fetch once per popup session; redraw if the user is still on the same sub-tab.
+  load(key, type, body, tab) {
+    body.append(loading(type === 'rdap:lookup' ? 'Looking up Whois / RDAP…' : 'Resolving DNS records…'));
+    bg({ type, host: App.host }).then((r) => r || { ok: false, reason: 'error' })
+      .catch((e) => ({ ok: false, reason: 'error', error: String(e.message || e) }))
+      .then((r) => {
+        if (r.error && !r.reason) r = { ok: false, reason: 'error', error: r.error };
+        App[key] = r;
+        if (body.isConnected && Whois.tab === tab) Whois.draw(body);
+      });
+  },
+
+  lookupBar(domain, buttons) {
+    return h('div', { class: 'toolbar', style: { marginBottom: '10px' } },
+      h('span', { class: 'mono', style: { fontWeight: 600, fontSize: '13px' } }, domain),
+      h('span', { class: 'spacer' }),
+      buttons.map(([label, url]) => h('button', { class: 'btn sm', onclick: () => openTab(url) }, icon('external'), label)));
+  },
+
+  drawWhois(body) {
+    const r = App.whois;
+    if (!r) { Whois.load('whois', 'rdap:lookup', body, 'whois'); return; }
+    const domain = r.domain || seosyncRegistrableDomain(App.host);
+    const enc = encodeURIComponent(domain);
+    const bar = Whois.lookupBar(domain, [['ICANN Lookup', `https://lookup.icann.org/en/lookup?name=${enc}`], ['who.is', `https://who.is/whois/${enc}`]]);
+    if (!r.ok) {
+      if (r.reason === 'not-domain') {
+        body.append(emptyState('globe', 'Whois isn’t available here', 'This page is not on a registered domain name (for example an IP address or localhost).'));
+        return;
+      }
+      const [title, text] = {
+        'no-rdap': [`No RDAP service for .${r.tld}`, `The .${r.tld} registry doesn’t publish RDAP data, so SEO Sync can’t look this domain up directly. Use one of the lookup sites above.`],
+        'not-found': ['No record found', `The registry has no record for ${domain}. It may not be registered.`]
+      }[r.reason] || ['Lookup failed', r.error || 'The RDAP server did not respond. Try the refresh button in a moment.'];
+      body.append(bar, emptyState('globe', title, text));
+      return;
+    }
+
+    const s = rdapSummary(r.json, r.related && r.related.json);
+    const row = (label, help, ...value) => h('tr', null,
+      h('th', null, h('span', { class: 'wl' }, label, help ? helpTip(help) : null)),
+      h('td', null, ...value));
+    const days = s.expires ? Math.ceil((new Date(s.expires) - Date.now()) / 864e5) : null;
+    const expPill = days == null || isNaN(days) ? null
+      : days < 0 ? badge('Expired', 'bad', 'sm')
+      : days <= 30 ? badge(`Expires in ${days} day${days === 1 ? '' : 's'}`, 'warn', 'sm')
+      : h('span', { class: 'wsub' }, `in ${fmtNum(days)} days`);
+    const dash = () => h('span', { class: 'muted' }, '—');
+
+    const rows = [
+      row('Domain', WHOIS_HELP.domain, s.name || domain, s.unicode ? h('span', { class: 'wsub' }, s.unicode) : null),
+      row('Registrar', WHOIS_HELP.registrar, s.registrar || dash()),
+      s.ianaId ? row('Registrar IANA ID', WHOIS_HELP.ianaId, s.ianaId) : null,
+      row('Created', WHOIS_HELP.created, s.created ? fmtUtc(s.created) : dash(), s.created ? h('span', { class: 'wsub' }, domainAge(s.created) + ' old') : null),
+      row('Expires', WHOIS_HELP.expires, s.expires ? fmtUtc(s.expires) : dash(), ' ', expPill),
+      row('Last updated', WHOIS_HELP.updated, s.updated ? fmtUtc(s.updated) : dash()),
+      row('Status', WHOIS_HELP.status, s.status.length
+        ? h('span', { class: 'wstat' }, s.status.map((st) => {
+          const tip = RDAP_STATUS[String(st).toLowerCase()];
+          return h('span', { class: 'badge sm' + (/hold|redemption|pending delete/i.test(st) ? ' bad' : ''), 'data-tip': tip || null }, st);
+        }))
+        : dash()),
+      row('Name servers', WHOIS_HELP.ns, s.ns.length ? h('span', { class: 'wlist mono' }, s.ns.map((n) => h('span', null, n))) : dash()),
+      row('DNSSEC', WHOIS_HELP.dnssec, s.dnssec === 'signed' ? badge('Signed', 'good', 'sm') : s.dnssec === 'unsigned' ? 'Unsigned' : dash()),
+      s.hasRegistrant ? row('Registrant', WHOIS_HELP.registrant, s.registrantOrg || h('span', { class: 'muted' }, 'Hidden for privacy'),
+        s.registrantCountry ? h('span', { class: 'wsub' }, s.registrantCountry) : null) : null,
+      s.abuseEmail || s.abusePhone ? row('Abuse contact', WHOIS_HELP.abuse, h('span', { class: 'wlist' },
+        s.abuseEmail ? h('span', null, s.abuseEmail) : null, s.abusePhone ? h('span', { class: 'muted' }, s.abusePhone) : null)) : null
+    ];
+    body.append(bar, h('div', { class: 'card whois-card' }, h('table', { class: 'wtable' }, h('tbody', null, rows))));
+
+    body.append(h('div', { class: 'section-title' }, 'Raw RDAP response',
+      h('div', { class: 'toolbar' },
+        copyBtn(() => JSON.stringify(r.json, null, 2), 'Copy JSON'),
+        h('button', { class: 'btn sm', onclick: () => openTab(r.url) }, icon('external'), 'Open'))));
+    body.append(h('div', { class: 'raw-json' }, jsonTree(r.json, undefined, true)));
+    if (r.related) {
+      body.append(h('details', { class: 'collapse', style: { marginTop: '12px' } },
+        h('summary', null, 'Registrar RDAP response'),
+        h('div', { class: 'raw-json', style: { marginTop: '6px' } }, jsonTree(r.related.json, undefined, true))));
+    }
+    let relHost = '';
+    try { relHost = r.related ? new URL(r.related.url).hostname : ''; } catch { /* ignore */ }
+    body.append(h('div', { class: 'mode-note', style: { margin: '10px 2px 2px' } }, icon('info'),
+      `Live RDAP data from ${r.server} (registry)${relHost ? ` and ${relHost} (registrar)` : ''}.`));
+  },
+
+  drawDns(body) {
+    const r = App.dns;
+    if (!r) { Whois.load('dns', 'dns:lookup', body, 'dns'); return; }
+    if (!r.ok) {
+      body.append(r.reason === 'not-domain'
+        ? emptyState('server', 'DNS isn’t available here', 'This page is not on a registered domain name (for example an IP address or localhost).')
+        : emptyState('server', 'DNS lookup failed', r.error || 'Try the refresh button in a moment.'));
+      return;
+    }
+    const enc = encodeURIComponent(r.domain);
+    body.append(Whois.lookupBar(r.host, [['Google Dig', `https://toolbox.googleapps.com/apps/dig/#A/${enc}`], ['DNS Checker', `https://dnschecker.org/#A/${encodeURIComponent(r.host)}`]]));
+
+    const sec = (label) => r.sections.find((x) => x.label === label) || { records: [] };
+    const clean = (v) => String(v || '').replace(/\.$/, '').toLowerCase();
+    const ns = sec('NS').records.map((x) => clean(x.data));
+    const mxRecords = sec('MX').records;
+    const mx = mxRecords.map((x) => clean(String(x.data).split(/\s+/).pop())).filter(Boolean); // "0 ." is a null MX: no mail
+    const txts = sec('TXT').records.map((x) => txtValue(x.data));
+    const spf = txts.find((t) => /^v=spf1/i.test(t));
+    const dmarc = sec('DMARC').records.map((x) => txtValue(x.data)).find((t) => /^v=DMARC1/i.test(t));
+    const policy = dmarc ? ((dmarc.match(/\bp=(\w+)/i) || [])[1] || '?') : '';
+    const v4 = sec('A').records.length, v6 = sec('AAAA').records.length;
+    const dnsHost = dnsProvider(ns, NS_PROVIDERS), mail = dnsProvider(mx, MX_PROVIDERS);
+
+    body.append(h('div', { class: 'card mgrid' },
+      metaItem({ icon: 'server', title: 'DNS hosting', value: dnsHost || (ns.length ? 'Other provider' : 'No NS records'), kind: ns.length ? '' : 'muted', sub: ns[0] || null }),
+      metaItem({ icon: 'message', title: 'Email provider', value: mail || (mx.length ? 'Other provider' : mxRecords.length ? 'Accepts no email' : 'No MX records'), kind: mx.length ? '' : 'muted', sub: mx[0] || null }),
+      metaItem({ icon: 'globe', title: 'IP addresses', value: `${v4} IPv4 · ${v6} IPv6`, kind: v4 + v6 ? '' : 'bad', sub: v6 ? null : 'No IPv6 (AAAA) record' }),
+      metaItem({ icon: 'lock', title: 'Email authentication', value: `${spf ? 'SPF ✓' : 'No SPF'} · ${dmarc ? 'DMARC p=' + policy : 'No DMARC'}`,
+        kind: spf && dmarc ? 'good' : 'warn', sub: 'Protects the domain from email spoofing' })));
+
+    const zone = [];
+    const tbody = h('tbody');
+    for (const s of r.sections) {
+      if (s.error) {
+        tbody.append(h('tr', null, h('td', null, s.label), h('td', { class: 'muted' }, `${s.name} · lookup failed`), h('td', null, '')));
+        continue;
+      }
+      if (!s.records.length) {
+        tbody.append(h('tr', { class: 'dns-empty' }, h('td', null, s.label), h('td', { class: 'muted' }, s.status === 3 ? `${s.name} does not exist` : `No records for ${s.name}`), h('td', null, '')));
+        continue;
+      }
+      s.records.forEach((rec) => {
+        const isTxt = s.type === 'TXT';
+        const value = isTxt ? txtValue(rec.data) : String(rec.data);
+        zone.push(`${rec.name}\t${rec.ttl}\tIN\t${s.type}\t${rec.data}`);
+        const kind = isTxt ? (TXT_KINDS.find(([re]) => re.test(value)) || [])[1] : '';
+        tbody.append(h('tr', null,
+          h('td', null, s.label),
+          h('td', { class: 'dns-val' }, kind ? badge(kind, 'info', 'sm') : null, kind ? ' ' : null, h('span', { class: 'mono' }, value)),
+          h('td', { class: 'dns-ttl' }, fmtNum(rec.ttl) + 's')));
+      });
+    }
+    body.append(h('div', { class: 'section-title' }, 'DNS records', copyBtn(() => zone.join('\n'), 'Copy all records')));
+    body.append(h('div', { class: 'card', style: { padding: 0, overflow: 'hidden' } },
+      h('table', { class: 'table dns-table' },
+        h('thead', null, h('tr', null, h('th', null, 'Type'), h('th', null, 'Value'), h('th', null, 'TTL'))),
+        tbody)));
+    body.append(h('div', { class: 'mode-note', style: { margin: '10px 2px 2px' } }, icon('info'),
+      `Resolved live with ${r.resolver} over HTTPS. Web records are for ${r.host}; NS, MX, TXT, CAA and SOA are for ${r.domain}.`));
+  }
+};
+
 /* =====================================================================
    Module registry & start
    ===================================================================== */
 const Modules = {
   seo: SEO,
+  density: Density,
+  tech: Tech,
+  whois: Whois,
   highlighter: { render: (main) => Highlighter.render(main) },
   assets: Assets,
   inspector: Inspector,

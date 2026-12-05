@@ -5,8 +5,10 @@
    - Downloads
    - User-Agent switcher (declarativeNetRequest session rules, per tab)
    - Disable JavaScript per site (contentSettings)
+   - Technology detection (lib/tech.js)
+   - Whois via RDAP, DNS via DNS-over-HTTPS
    - Keyboard commands */
-importScripts('shared.js');
+importScripts('shared.js', 'lib/tech.js');
 
 const UA_PRESETS = {
   googlebot_mobile: 'Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.6778.204 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
@@ -102,7 +104,13 @@ const HANDLERS = {
     return { ok: true };
   },
 
-  ensureContent: ({ tabId }) => ensureContent(tabId)
+  ensureContent: ({ tabId }) => ensureContent(tabId),
+
+  'tech:detect': ({ tabId, url }) => detectTech(tabId, url),
+
+  'rdap:lookup': ({ host }) => rdapLookup(host),
+
+  'dns:lookup': ({ host }) => dnsLookup(host)
 };
 
 /* ---------------- Helpers ---------------- */
@@ -219,11 +227,120 @@ async function ensureContent(tabId) {
   }
 }
 
+/* ---------------- Technology detection ---------------- */
+async function detectTech(tabId, url) {
+  const T = self.SEOSYNC_TECH;
+  const [res, head] = await Promise.all([
+    chrome.scripting.executeScript({ target: { tabId, frameIds: [0] }, world: 'MAIN', func: T.probe, args: [T.spec] }),
+    url ? inspectUrl(url) : Promise.resolve(null)
+  ]);
+  const sig = res && res[0] && res[0].result;
+  if (!sig) throw new Error('The page did not respond.');
+  return { techs: T.match(sig, head && head.ok ? head.headers : {}), headersChecked: !!(head && head.ok) };
+}
+
+/* ---------------- Whois (RDAP) ----------------
+   The registry's RDAP server for a TLD comes from IANA's bootstrap file, cached for a week. */
+const RDAP_BOOTSTRAP_URL = 'https://data.iana.org/rdap/dns.json';
+let rdapMap = null;
+
+async function rdapServers() {
+  if (rdapMap) return rdapMap;
+  const { rdapBootstrap: cached } = await chrome.storage.local.get('rdapBootstrap');
+  if (cached && cached.map && Date.now() - cached.t < 7 * 864e5) return (rdapMap = cached.map);
+  try {
+    const res = await fetchWithTimeout(RDAP_BOOTSTRAP_URL, { cache: 'no-store', credentials: 'omit' }, 15000, false);
+    if (!res.ok) throw new Error('IANA RDAP list returned HTTP ' + res.status);
+    const json = await res.json();
+    const map = {};
+    for (const [tlds, urls] of json.services || []) {
+      const base = (urls || []).find((u) => u.startsWith('https://')) || (urls || [])[0];
+      if (base) for (const t of tlds) map[String(t).toLowerCase()] = base.endsWith('/') ? base : base + '/';
+    }
+    rdapMap = map;
+    chrome.storage.local.set({ rdapBootstrap: { t: Date.now(), map } }).catch(() => {});
+    return map;
+  } catch (e) {
+    if (cached && cached.map) return (rdapMap = cached.map); // stale beats nothing
+    throw e;
+  }
+}
+
+async function fetchJson(url, ms) {
+  const res = await fetchWithTimeout(url, {
+    cache: 'no-store', credentials: 'omit', redirect: 'follow', headers: { accept: 'application/rdap+json, application/json' }
+  }, ms || 15000, false);
+  let json = null;
+  try { json = await res.json(); } catch { /* not JSON */ }
+  return { status: res.status, ok: res.ok, json };
+}
+
+const isIpOrLocal = (host) => !host || !host.includes('.') || /^[\d.]+$/.test(host) || host.includes(':') || /\.(?:local|localhost|test|internal)$/.test(host);
+
+async function rdapLookup(host) {
+  host = String(host || '').toLowerCase().replace(/\.$/, '');
+  const domain = seosyncRegistrableDomain(host);
+  if (isIpOrLocal(domain)) return { ok: false, reason: 'not-domain', domain };
+  const tld = domain.split('.').pop();
+  const base = (await rdapServers())[tld];
+  if (!base) return { ok: false, reason: 'no-rdap', domain, tld };
+
+  // If the suffix guess was wrong (unknown two-level suffix), retry with one more label.
+  const labels = host.replace(/^www\./, '').split('.');
+  const n = domain.split('.').length;
+  const candidates = [domain];
+  if (labels.length > n) candidates.push(labels.slice(-(n + 1)).join('.'));
+
+  let last = null;
+  for (const name of candidates) {
+    const url = base + 'domain/' + encodeURIComponent(name);
+    last = await fetchJson(url);
+    if (last.ok && last.json) {
+      // Registrar RDAP ("related" link) usually adds abuse contacts and registrant details.
+      let related = null;
+      const link = (last.json.links || []).find((l) => l && l.rel === 'related' && /^https:/.test(l.href || '') &&
+        (!l.type || /json/.test(l.type)) && l.href !== url);
+      if (link) {
+        try { const r = await fetchJson(link.href, 10000); if (r.ok && r.json) related = { url: link.href, json: r.json }; } catch { /* optional */ }
+      }
+      return { ok: true, domain: name, server: new URL(base).hostname, url, json: last.json, related };
+    }
+    if (last.status !== 404) break;
+  }
+  if (last && last.status === 404) return { ok: false, reason: 'not-found', domain };
+  return { ok: false, reason: 'error', domain, error: last ? `The registry's RDAP server returned HTTP ${last.status}.` : 'No response.' };
+}
+
+/* ---------------- DNS (DNS-over-HTTPS, Google Public DNS) ---------------- */
+const DNS_TYPES = { A: 1, NS: 2, CNAME: 5, SOA: 6, MX: 15, TXT: 16, AAAA: 28, CAA: 257 };
+
+async function dohQuery(name, type) {
+  const url = `https://dns.google/resolve?name=${encodeURIComponent(name)}&type=${type}`;
+  const res = await fetchWithTimeout(url, { cache: 'no-store', credentials: 'omit' }, 10000, false);
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const j = await res.json();
+  const want = DNS_TYPES[type];
+  return { status: j.Status, records: (j.Answer || []).filter((a) => a.type === want).map((a) => ({ name: a.name, ttl: a.TTL, data: a.data })) };
+}
+
+async function dnsLookup(host) {
+  host = String(host || '').toLowerCase().replace(/\.$/, '');
+  const domain = seosyncRegistrableDomain(host);
+  if (isIpOrLocal(domain)) return { ok: false, reason: 'not-domain', domain };
+  const queries = [['A', host], ['AAAA', host], ['CNAME', host], ['NS', domain], ['MX', domain], ['TXT', domain],
+    ['TXT', '_dmarc.' + domain, 'DMARC'], ['CAA', domain], ['SOA', domain]];
+  const sections = await Promise.all(queries.map(async ([type, name, label]) => {
+    try { return Object.assign({ type, label: label || type, name }, await dohQuery(name, type)); }
+    catch (e) { return { type, label: label || type, name, records: [], error: String(e.message || e) }; }
+  }));
+  return { ok: true, host, domain, resolver: 'Google Public DNS', sections };
+}
+
 /* ---------------- Keyboard commands ---------------- */
 chrome.commands.onCommand.addListener(async (command) => {
   const s = await seosyncGetSettings();
   if (command === 'toggle-highlighter') {
-    s.highlighter.mode = s.highlighter.mode === 'off' ? 'all' : 'off';
+    s.highlighter.mode = s.highlighter.mode === 'off' ? (s.highlighter.lastMode || 'all') : 'off';
     await chrome.storage.sync.set({ highlighter: s.highlighter });
   } else if (command === 'toggle-widget') {
     s.widget.enabled = !s.widget.enabled;

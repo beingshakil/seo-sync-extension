@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "SEO Sync: SEO Checker & Link Highlighter",
   "short_name": "SEO Sync",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "On-page SEO checker: meta tags, headings, schema, dofollow/nofollow link highlighter, font inspector and image/SVG downloader.",
   "permissions": [
     "scripting",

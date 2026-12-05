@@ -293,6 +293,117 @@
   }
 
   /* ============================================================
+     Keyword density (1–5 word phrases)
+     ============================================================ */
+  const STOP_WORDS = new Set((
+    "a about above after again against all also am an and any are aren't as at be because been before being below between both but by " +
+    "can can't cannot could couldn't did didn't do does doesn't doing don't down during each either etc ever every few for from further " +
+    "get gets got had hadn't has hasn't have haven't having he he'd he'll he's her here here's hers herself him himself his how how's however " +
+    "i i'd i'll i'm i've if in into is isn't it it's its itself just let's like may me might more most much must mustn't my myself " +
+    "no nor not of off on once only or other ought our ours ourselves out over own per same shall shan't she she'd she'll she's should shouldn't " +
+    "so some such than that that's the their theirs them themselves then there there's these they they'd they'll they're they've this those " +
+    "through to too under until up upon us very via was wasn't we we'd we'll we're we've were weren't what what's when when's where where's " +
+    "which while who who's whom why why's will with within without won't would wouldn't yet you you'd you'll you're you've your yours yourself yourselves"
+  ).split(' '));
+  const PHRASE_BREAK = /[.!?;:,…()[\]{}"“”«»|•·–—\n\r\t]/;
+  let wordSegmenter;
+
+  function* textTokens(text) {
+    if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+      if (wordSegmenter === undefined) {
+        try { wordSegmenter = new Intl.Segmenter(document.documentElement.lang || undefined, { granularity: 'word' }); }
+        catch { wordSegmenter = new Intl.Segmenter(undefined, { granularity: 'word' }); }
+      }
+      for (const s of wordSegmenter.segment(text)) yield { s: s.segment, word: !!s.isWordLike };
+    } else {
+      for (const m of text.matchAll(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*|\s+|[^\s\p{L}\p{N}]/gu)) yield { s: m[0], word: /[\p{L}\p{N}]/u.test(m[0]) };
+    }
+  }
+
+  // Split text into phrases (arrays of lower-case words) that never cross punctuation.
+  // A hyphen or dot directly between two words keeps them together ("e-commerce", "Next.js", "example.com");
+  // Chrome's word segmenter splits at the dot, so this is done here instead of relying on it.
+  function textPhrases(text) {
+    const out = [];
+    let cur = [], glue = '', lastWord = false;
+    const flush = () => { if (cur.length) out.push(cur); cur = []; };
+    for (const t of textTokens(text)) {
+      if (t.word) {
+        const w = t.s.toLowerCase().replace(/’/g, "'");
+        if (glue && cur.length) cur[cur.length - 1] += glue + w; else cur.push(w);
+        glue = ''; lastWord = true;
+        continue;
+      }
+      const pending = glue;
+      glue = '';
+      if (lastWord && /^[-‐.]$/.test(t.s)) { glue = t.s === '.' ? '.' : '-'; lastWord = false; continue; }
+      lastWord = false;
+      if (pending === '.' || PHRASE_BREAK.test(t.s)) flush(); // a dot followed by a space ends the sentence
+    }
+    flush();
+    return out;
+  }
+
+  // A phrase may not start or end with a stop word, a number or a single Latin letter.
+  const isKeywordWord = (w) => !STOP_WORDS.has(w) && !/^[\d.,'%-]+$/.test(w) && (w.length > 1 || /[^\u0000-ɏ]/.test(w));
+
+  function addNgrams(phrases, maps, sign) {
+    let words = 0;
+    for (const p of phrases) {
+      words += p.length;
+      for (let n = 1; n <= maps.length; n++) {
+        const m = maps[n - 1];
+        for (let i = 0; i + n <= p.length; i++) {
+          if (!isKeywordWord(p[i]) || !isKeywordWord(p[i + n - 1])) continue;
+          const key = n === 1 ? p[i] : p.slice(i, i + n).join(' ');
+          m.set(key, (m.get(key) || 0) + sign);
+        }
+      }
+    }
+    return words;
+  }
+
+  // Top-level header / nav / footer blocks, excluding headers that belong to an article or the main content.
+  function chromeRoots() {
+    return Array.from(document.querySelectorAll(CHROME_SEL)).filter((el) =>
+      el !== document.body && el !== document.documentElement &&
+      !(el.parentElement && el.parentElement.closest(CHROME_SEL)) &&
+      !el.closest('main, article, [role="main"]') && isVisible(el));
+  }
+
+  function collectDensity(opts) {
+    const exclude = !!(opts && opts.excludeChrome);
+    const maps = [1, 2, 3, 4, 5].map(() => new Map());
+    const text = document.body ? (document.body.innerText || '').slice(0, 2000000) : '';
+    let total = addNgrams(textPhrases(text), maps, 1);
+    let excluded = 0;
+    if (exclude) {
+      for (const el of chromeRoots()) excluded += addNgrams(textPhrases(el.innerText || ''), maps, -1);
+      total = Math.max(0, total - excluded);
+    }
+    // Where each phrase appears: title, meta description, H1.
+    const index = (s) => '|' + textPhrases(s || '').map((p) => ' ' + p.join(' ') + ' ').join('|') + '|';
+    const T = index(document.title);
+    const D = index(meta('meta[name="description" i]'));
+    const H1 = index(Array.from(document.querySelectorAll('h1')).map((x) => x.textContent).join('\n'));
+    const lists = maps.map((m, idx) => {
+      const n = idx + 1;
+      const min = n === 1 ? 1 : 2; // multi-word phrases must repeat to count as a keyword
+      const arr = [];
+      for (const [k, c] of m) if (c >= min) arr.push([k, c]);
+      arr.sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+      return {
+        n, total: arr.length,
+        items: arr.slice(0, 1000).map(([k, c]) => {
+          const needle = ' ' + k + ' ';
+          return { k, c, t: T.includes(needle), d: D.includes(needle), h1: H1.includes(needle) };
+        })
+      };
+    });
+    return { totalWords: total, excludedWords: excluded, excludeChrome: exclude, lists };
+  }
+
+  /* ============================================================
      Asset discovery
      ============================================================ */
   const IMG_EXT = /\.(png|jpe?g|jfif|gif|webp|avif|svg|bmp|ico|tiff?|heic)(?:$|[?#])/i;
@@ -515,6 +626,7 @@
     if (!hs || hs.mode === 'off') {
       clearHighlights();
       state.hlCounts = counts;
+      syncHlUI();
       return;
     }
     const setVar = (k, v) => { if (root.style.getPropertyValue(k) !== v) root.style.setProperty(k, v); };
@@ -544,6 +656,32 @@
       }
     });
     state.hlCounts = counts;
+    syncHlUI();
+  }
+
+  // Quick ON/OFF from the widget menu: switches back on to the last filter picked in the panel (All / Dofollow / Nofollow).
+  function setHighlight(on) {
+    const cur = state.settings.highlighter;
+    const v = Object.assign({}, cur, { mode: on ? (cur.lastMode || 'all') : 'off' });
+    state.settings.highlighter = v;
+    state.previewHl = null;
+    applyHighlights();
+    if (alive()) chrome.storage.sync.set({ highlighter: v });
+  }
+
+  function syncHlUI() {
+    const row = state.ui && state.ui.menu.querySelector('[data-action="hl"]');
+    if (!row) return;
+    const hs = hlSettings();
+    const on = hs.mode !== 'off';
+    const mode = on ? hs.mode : (hs.lastMode || 'all');
+    const c = state.hlCounts || { dofollow: 0, nofollow: 0 };
+    const n = mode === 'all' ? c.dofollow + c.nofollow : (c[mode] || 0);
+    const label = { all: 'All links', dofollow: 'Dofollow only', nofollow: 'Nofollow only' }[mode] || 'All links';
+    const d = on ? `${label} · ${n} highlighted` : label;
+    const st = row.querySelector('.state'), de = row.querySelector('.d');
+    if (de.textContent !== d) de.textContent = d;
+    if (st.textContent !== (on ? 'ON' : 'OFF')) { st.textContent = on ? 'ON' : 'OFF'; st.classList.toggle('on', on); }
   }
 
   function clearHighlights() {
@@ -570,6 +708,7 @@
     image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>',
     settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>',
     close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+    marker: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg>',
     type: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5h12v2M10 5v14M7 19h6"/><path d="m15 13 6 2.5-2.6 1 -1 2.6z"/></svg>'
   };
 
@@ -614,7 +753,7 @@
     .panel.expanded { width: min(1180px, calc(100vw - 92px)); height: calc(100vh - 24px); }
     .panel iframe { border: 0; width: 100%; height: 100%; flex: 1; background: transparent; color-scheme: normal; }
     @keyframes pop { from { opacity: 0; transform: translateY(-50%) scale(.98); } to { opacity: 1; transform: translateY(-50%) scale(1); } }
-    .ic.in { background: linear-gradient(135deg,#EC4899,#8B5CF6); }
+    .ic.in { background: linear-gradient(135deg,#EC4899,#8B5CF6); } .ic.mk { background: linear-gradient(135deg,#FACC15,#EA580C); }
     .item .state { margin-left: auto; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 99px; background: #e2e8f0; color: #475569; }
     .item .state.on { background: #dcfce7; color: #15803d; }
 
@@ -686,6 +825,7 @@
           <div class="hd">SEO Sync <span>Quick tools</span></div>
           <button class="item" data-module="seo"><span class="ic seo">${ICONS.seo}</span><span><span class="t">Detailed SEO Audit</span><span class="d">Meta, headings, links, schema</span></span></button>
           <button class="item" data-module="highlighter"><span class="ic hl">${ICONS.link}</span><span><span class="t">Link Highlighter</span><span class="d">Dofollow / Nofollow on page</span></span></button>
+          <button class="item" data-action="hl"><span class="ic mk">${ICONS.marker}</span><span><span class="t">Highlight Links</span><span class="d">All links</span></span><span class="state">OFF</span></button>
           <button class="item" data-module="assets"><span class="ic as">${ICONS.image}</span><span><span class="t">Image &amp; SVG Downloader</span><span class="d">Grab every visual asset</span></span></button>
           <button class="item" data-action="inspector"><span class="ic in">${ICONS.type}</span><span><span class="t">Font Inspector</span><span class="d">Select text → font, size, colour</span></span><span class="state">OFF</span></button>
           <button class="item" data-module="settings"><span class="ic st">${ICONS.settings}</span><span><span class="t">Quick Settings</span><span class="d">Widget, theme, preferences</span></span></button>
@@ -711,6 +851,7 @@
     ui.ipill.querySelector('button').addEventListener('click', () => setInspector(false));
     syncHostFilter();
     syncInspectorUI();
+    syncHlUI();
     return ui;
   }
 
@@ -797,6 +938,7 @@
     ui.fab.addEventListener('pointercancel', end);
     ui.menu.addEventListener('click', (e) => {
       if (e.target.closest('[data-action="inspector"]')) { closeMenu(); setInspector(!inspOn()); return; }
+      if (e.target.closest('[data-action="hl"]')) { closeMenu(); setHighlight(hlSettings().mode === 'off'); return; }
       const btn = e.target.closest('[data-module]');
       if (btn) openPanel(btn.getAttribute('data-module'));
     });
@@ -1352,6 +1494,7 @@
     switch (msg.type) {
       case 'ping': sendResponse({ ok: true }); return false;
       case 'seo:collect': return respond(() => collectSEO());
+      case 'density:collect': return respond(() => collectDensity(msg));
       case 'links:highlighted': return respond(() => ({ links: highlightedLinks(), counts: state.hlCounts, mode: hlSettings().mode }));
       case 'assets:collect': return respond(() => ({ assets: collectAssets(), host: location.hostname }));
       case 'assets:blob': return respond(async () => ({ dataUrl: await blobToDataUrl(msg.url) }));
